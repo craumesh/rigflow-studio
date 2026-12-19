@@ -1,13 +1,13 @@
 package net.tomahawk;
 
 import com.badlogic.gdx.files.FileHandle;
-import com.ownProject.rigflow.editor.app.EditorGlobals;
-import com.ownProject.rigflow.editor.ui.filebrowser.AwtFileDialogBackend;
-import com.ownProject.rigflow.editor.ui.filebrowser.AwtSwingFileDialogBackend;
-import com.ownProject.rigflow.editor.ui.filebrowser.FileChosenCallback;
-import com.ownProject.rigflow.editor.ui.filebrowser.FileDialogBackend;
-import com.ownProject.rigflow.editor.ui.filebrowser.NfdFileDialog;
-import com.ownProject.rigflow.editor.ui.filebrowser.XFileDialogTask;
+import org.rigflow.editor.app.EditorGlobals;
+import org.rigflow.editor.ui.filebrowser.AwtFileDialogBackend;
+import org.rigflow.editor.ui.filebrowser.AwtSwingFileDialogBackend;
+import org.rigflow.editor.ui.filebrowser.FileChosenCallback;
+import org.rigflow.editor.ui.filebrowser.FileDialogBackend;
+import org.rigflow.editor.ui.filebrowser.NfdFileDialog;
+import org.rigflow.editor.ui.filebrowser.XFileDialogTask;
 import java.awt.EventQueue;
 import java.io.File;
 

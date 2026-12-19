@@ -1,6 +1,6 @@
 Manifest-Version: 1.0
 Class-Path: .
-Main-Class: com.ownProject.rigflow.editor.launcher.Launcher
+Main-Class: org.rigflow.editor.launcher.Launcher
 Implementation-Title: Rigflow Launcher
 Implementation-Version: 1.0.0
 Enable-Native-Access: ALL-UNNAMED

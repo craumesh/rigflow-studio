@@ -74,7 +74,7 @@ java -XX:+UseCompactObjectHeaders -jar build/libs/rigflow-launcher.jar --mcp
 
 | 경로 | 설명 |
 | --- | --- |
-| `src/app/src/main` | 에디터 본체, Deform/Physics/Puppet/NLA/Live/Agent/Plugin 엔진, `com.ownProject.rigflow.runtime` |
+| `src/app/src/main` | 에디터 본체, Deform/Physics/Puppet/NLA/Live/Agent/Plugin 엔진, `org.rigflow.runtime` |
 | `src/app/src/test` | 단위 테스트, GUI 테스트, 스모크/통합 테스트, `TestRunner`/`Regress` 하네스 및 픽스처 |
 | `src/launcher` | 멀티릴리스/FFM 부트스트랩 런처 (`rigflow-launcher.jar`) |
 | `tools/ui-skin` | Obsidian Studio 벡터 아이콘·크롬 스킨 아틀라스 생성기 |
@@ -111,7 +111,7 @@ java -XX:+UseCompactObjectHeaders -jar build/libs/rigflow-launcher.jar --mcp
 | 대상 | 라이선스 | 전문 |
 | --- | --- | --- |
 | **RigFlow Studio** (에디터, 런처, CLI, MCP 서버, 빌드·스킨 도구) | **GNU General Public License v3.0 (GPL-3.0)** | [`LICENSE`](LICENSE) |
-| **RigFlow Runtime & Cross-Engine Starter Players** (`src/app/src/main/java/com/ownProject/rigflow/runtime/`, `rigflow-runtime.jar`, 내보낸 Unity / Godot 4 / Web 스타터 플레이어) | **Apache License 2.0 (Apache-2.0)** | [`src/app/src/main/java/com/ownProject/rigflow/runtime/LICENSE`](src/app/src/main/java/com/ownProject/rigflow/runtime/LICENSE) |
+| **RigFlow Runtime & Cross-Engine Starter Players** (`src/app/src/main/java/org/rigflow/runtime/`, `rigflow-runtime.jar`, 내보낸 Unity / Godot 4 / Web 스타터 플레이어) | **Apache License 2.0 (Apache-2.0)** | [`src/app/src/main/java/org/rigflow/runtime/LICENSE`](src/app/src/main/java/org/rigflow/runtime/LICENSE) |
 
 - 에디터와 도구는 **GPL-3.0**으로 제공되므로 수정·재배포 시 동일 라이선스로 소스를 공개해야 합니다.
 - **런타임 패키지 및 크로스 엔진 스타터 플레이어**는 **Apache-2.0**으로 분리되어 있어, 상용·비상용 게임과 애플리케이션에 카피레프트(GPL) 의무 없이 자유롭게 임베드하고 내보낸 에셋을 실행할 수 있습니다.

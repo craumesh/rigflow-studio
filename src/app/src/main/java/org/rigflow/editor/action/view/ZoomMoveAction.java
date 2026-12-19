@@ -1,0 +1,24 @@
+package org.rigflow.editor.action.view;
+
+import org.rigflow.editor.action.EditorAction;
+import org.rigflow.editor.app.EditorGlobals;
+import org.rigflow.editor.viewport.ViewportZoomPanel;
+
+public final class ZoomMoveAction extends EditorAction {
+    private ViewportZoomPanel viewportZoomPanel;
+
+    @Override
+    public boolean execute() {
+        EditorGlobals.editor.selectionMgr.selectionBox.hoveredTarget = null;
+        this.viewportZoomPanel = ViewportZoomPanel.getActiveZoomPanel();
+        this.viewportZoomPanel.setPanMode(true, true, true);
+        return true;
+    }
+
+    @Override
+    public void release() {
+        this.viewportZoomPanel.setPanMode(false, false, false);
+        EditorGlobals.editor.selectionMgr.updateHover();
+    }
+}
+

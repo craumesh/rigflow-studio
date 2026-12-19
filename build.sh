@@ -249,7 +249,7 @@ run_tests() {
     mkdir -p "$HERE/build/gui-test-home"
   fi
   set +e
-  env "${LAUNCH_ENV[@]}" "$LAUNCH_JAVA" "${LAUNCH_ARGS[@]}" -cp "$out$CP_SEP$LAUNCH_JARS/rigflow.jar" com.ownProject.rigflow.test.TestRunner "$out" ${TEST_FILTER:+"$TEST_FILTER"}
+  env "${LAUNCH_ENV[@]}" "$LAUNCH_JAVA" "${LAUNCH_ARGS[@]}" -cp "$out$CP_SEP$LAUNCH_JARS/rigflow.jar" org.rigflow.test.TestRunner "$out" ${TEST_FILTER:+"$TEST_FILTER"}
   local st=$?
   set -e
   if [ "$st" -ne 0 ]; then
@@ -296,7 +296,7 @@ regress() {
   check_log="$HERE/build/logs/$(basename "$check_dir")-javac.log" # kept only when Regress does not compile
   trap 'rm -rf "$check_dir" "$check_log"; exit 130' INT TERM
   if ! "$JAVAC" -nowarn -encoding UTF-8 -d "$check_dir" -sourcepath "$HERE/src/app/src/test/java" \
-      "$HERE/src/app/src/test/java/com/ownProject/rigflow/test/Regress.java" > "$check_log" 2>&1; then
+      "$HERE/src/app/src/test/java/org/rigflow/test/Regress.java" > "$check_log" 2>&1; then
     trap - INT TERM
     rm -rf "$check_dir"
     echo "[regress] Regress does not compile (it and the classes it uses must need only the JDK); see $check_log"
@@ -305,7 +305,7 @@ regress() {
   fi
   local st
   set +e
-  "$(dirname "$JAVAC")/java" -cp "$check_dir" com.ownProject.rigflow.test.Regress \
+  "$(dirname "$JAVAC")/java" -cp "$check_dir" org.rigflow.test.Regress \
       --check "$HERE/src/app/src/test/resources/regression" --sources "$HERE/src/app/src/test/java" -- "$@"
   st=$?
   set -e
@@ -346,7 +346,7 @@ regress() {
   done
   trap - INT TERM
   set +e
-  "$(dirname "$JAVAC")/java" -cp "$run_dir/classes$CP_SEP$(test_jars)/rigflow.jar" com.ownProject.rigflow.test.Regress \
+  "$(dirname "$JAVAC")/java" -cp "$run_dir/classes$CP_SEP$(test_jars)/rigflow.jar" org.rigflow.test.Regress \
       --run-dir "$run_dir" --classes-dir "$run_dir/classes" --launch-dir "$run_dir" --root "$HERE" -- "$@"
   local st=$?
   set -e
@@ -543,24 +543,24 @@ runtime_sdk() {
   local manifest="$HERE/build/logs/runtime-sdk-manifest.mf"
   printf '%s\n' \
     'Manifest-Version: 1.0' \
-    'RigFlow-Runtime-Facade: com.ownProject.rigflow.runtime.RigFlowRuntimeFacade' \
+    'RigFlow-Runtime-Facade: org.rigflow.runtime.RigFlowRuntimeFacade' \
     '' > "$manifest"
   local out_jar="$HERE/build/libs/rigflow-runtime.jar"
   rm -f "$out_jar"
   local -a jar_args=()
   local pkg
   for pkg in \
-    com/ownProject/rigflow/runtime \
-    com/ownProject/rigflow/editor/model \
-    com/ownProject/rigflow/editor/runtime \
-    com/ownProject/rigflow/editor/live \
-    com/ownProject/rigflow/editor/nla \
-    com/ownProject/rigflow/editor/physics \
-    com/ownProject/rigflow/editor/puppet \
-    com/ownProject/rigflow/editor/deform \
-    com/ownProject/rigflow/editor/autorig \
-    com/ownProject/rigflow/editor/compositing \
-    com/ownProject/rigflow/editor/project/io; do
+    org/rigflow/runtime \
+    org/rigflow/editor/model \
+    org/rigflow/editor/runtime \
+    org/rigflow/editor/live \
+    org/rigflow/editor/nla \
+    org/rigflow/editor/physics \
+    org/rigflow/editor/puppet \
+    org/rigflow/editor/deform \
+    org/rigflow/editor/autorig \
+    org/rigflow/editor/compositing \
+    org/rigflow/editor/project/io; do
     if [ -d "$src_classes/$pkg" ]; then
       jar_args+=(-C "$src_classes" "$pkg")
     fi

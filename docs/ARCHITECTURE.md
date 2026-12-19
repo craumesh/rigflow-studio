@@ -26,7 +26,7 @@ APIs outside this set (`java.net.http`, `jdk.httpserver`, `javax.xml`, `java.sql
 ## 2. Core Subsystems
 
 ```text
-src/app/src/main/java/com/ownProject/rigflow/
+src/app/src/main/java/org/rigflow/
 ├── editor/
 │   ├── agent/          # AgentSession, AgentToolRegistry (42 tools), McpJsonRpcServer,
 │   │                   # Loopback HTTP server, WorkflowRecipeRunner, HeadlessRigPreviewRenderer

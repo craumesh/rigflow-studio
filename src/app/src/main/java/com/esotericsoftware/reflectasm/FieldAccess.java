@@ -1,9 +1,9 @@
 package com.esotericsoftware.reflectasm;
 
-import com.ownProject.rigflow.editor.lib.asm.AsmClassWriter;
-import com.ownProject.rigflow.editor.lib.asm.AsmLabel;
-import com.ownProject.rigflow.editor.lib.asm.AsmMethodVisitor;
-import com.ownProject.rigflow.editor.lib.asm.AsmType;
+import org.rigflow.editor.lib.asm.AsmClassWriter;
+import org.rigflow.editor.lib.asm.AsmLabel;
+import org.rigflow.editor.lib.asm.AsmMethodVisitor;
+import org.rigflow.editor.lib.asm.AsmType;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;

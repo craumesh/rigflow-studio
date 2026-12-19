@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-RigFlow Studio (`GPL-3.0` for the editor/launcher/CLI/tools; `Apache-2.0` for `com.ownProject.rigflow.runtime` and exported starter players) includes or depends on the following third-party libraries and assets.
+RigFlow Studio (`GPL-3.0` for the editor/launcher/CLI/tools; `Apache-2.0` for `org.rigflow.runtime` and exported starter players) includes or depends on the following third-party libraries and assets.
 
 ## Bundled JAR Libraries (`libs/`)
 
@@ -21,20 +21,20 @@ RigFlow Studio (`GPL-3.0` for the editor/launcher/CLI/tools; `Apache-2.0` for `c
 
 | Component | Package | License |
 | --- | --- | --- |
-| **ASM** | `com.ownProject.rigflow.editor.lib.asm` | BSD 3-Clause |
-| **Kryo** | `com.ownProject.rigflow.editor.lib.kryo` | BSD 3-Clause |
+| **ASM** | `org.rigflow.editor.lib.asm` | BSD 3-Clause |
+| **Kryo** | `org.rigflow.editor.lib.kryo` | BSD 3-Clause |
 | **ReflectASM** | `com.esotericsoftware.reflectasm` | BSD 3-Clause |
-| **Poly2Tri** | `com.ownProject.rigflow.editor.lib.poly2tri` | BSD 3-Clause |
-| **Clipper** | `com.ownProject.rigflow.editor.lib.clipper` | Boost Software License 1.0 |
-| **SLF4J** | `com.ownProject.rigflow.editor.lib.slf4j` | MIT License |
-| **LAME / Jump3r** | `com.ownProject.rigflow.editor.lib.lame` | LGPL-2.0 / LGPL-2.1 (compatible with GPL-3.0) |
-| **JLayer** | `com.ownProject.rigflow.editor.lib.mp3` | LGPL-2.1 (compatible with GPL-3.0) |
-| **JOrbis** | `com.ownProject.rigflow.editor.lib.vorbis` | LGPL-2.1 (compatible with GPL-3.0) |
-| **Monte Media Library** | `com.ownProject.rigflow.editor.lib.media` | Respective upstream open-source license (compatible with GPL-3.0) |
+| **Poly2Tri** | `org.rigflow.editor.lib.poly2tri` | BSD 3-Clause |
+| **Clipper** | `org.rigflow.editor.lib.clipper` | Boost Software License 1.0 |
+| **SLF4J** | `org.rigflow.editor.lib.slf4j` | MIT License |
+| **LAME / Jump3r** | `org.rigflow.editor.lib.lame` | LGPL-2.0 / LGPL-2.1 (compatible with GPL-3.0) |
+| **JLayer** | `org.rigflow.editor.lib.mp3` | LGPL-2.1 (compatible with GPL-3.0) |
+| **JOrbis** | `org.rigflow.editor.lib.vorbis` | LGPL-2.1 (compatible with GPL-3.0) |
+| **Monte Media Library** | `org.rigflow.editor.lib.media` | Respective upstream open-source license (compatible with GPL-3.0) |
 | **XFileDialog** | `net.tomahawk` | Respective upstream open-source license |
 
 ## Runtime SDK Isolation Note
 
-The embeddable runtime package (`src/app/src/main/java/com/ownProject/rigflow/runtime/`), the generated `rigflow-runtime.jar` SDK packages, and the exported cross-engine starter players (Unity C#, Godot 4 GDScript, Web TypeScript/Canvas2D) have **zero dependencies** on the LGPL audio/media modules listed above (`lame`, `mp3`, `vorbis`, `media`, or `net.tomahawk`). They are licensed under the Apache License 2.0 (`src/app/src/main/java/com/ownProject/rigflow/runtime/LICENSE`).
+The embeddable runtime package (`src/app/src/main/java/org/rigflow/runtime/`), the generated `rigflow-runtime.jar` SDK packages, and the exported cross-engine starter players (Unity C#, Godot 4 GDScript, Web TypeScript/Canvas2D) have **zero dependencies** on the LGPL audio/media modules listed above (`lame`, `mp3`, `vorbis`, `media`, or `net.tomahawk`). They are licensed under the Apache License 2.0 (`src/app/src/main/java/org/rigflow/runtime/LICENSE`).
 
 > Note: This summary is provided for informational attribution. Consult each upstream project's official license text for full legal terms and conditions.
