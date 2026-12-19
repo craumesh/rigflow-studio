@@ -34,16 +34,24 @@ public class HotkeyCharsetTest {
         assertEquals("a hotkeys file with ASCII only", "A: 'x'", read("A: 'x'".getBytes(StandardCharsets.US_ASCII)));
     }
 
-    /** A file that is not valid UTF-8 (native.encoding bytes of a Korean character) is read with native.encoding. */
+    /** A file that is not valid UTF-8 (native.encoding bytes of a non-ASCII character) is read with native.encoding. */
     @Test(timeout = 30000)
     public void nativeEncodingFileIsReadAsNativeEncoding() throws Exception {
         String nativeName = System.getProperty("native.encoding");
         assertNotNull("native.encoding 시스템 속성이 없음(Java 18 이후의 JVM에는 늘 있다)", nativeName);
         Charset nativeCharset = Charset.forName(nativeName);
-        if (!nativeCharset.newEncoder().canEncode('가')) {
-            throw new TestRunner.SkipException("native.encoding " + nativeName + " 이 '가'를 인코딩하지 못함(전제 a 깨짐)");
+        char sample = 0;
+        for (char c : new char[]{'가', 'é', 'ü', 'ñ'}) {
+            if (nativeCharset.newEncoder().canEncode(c)) {
+                sample = c;
+                break;
+            }
         }
-        byte[] bytes = KOREAN_LINE.getBytes(nativeCharset);
+        if (sample == 0) {
+            throw new TestRunner.SkipException("native.encoding " + nativeName + " 이 비-ASCII 문자를 인코딩하지 못함(전제 a 깨짐)");
+        }
+        String sampleLine = "A: '" + sample + "'";
+        byte[] bytes = sampleLine.getBytes(nativeCharset);
         boolean utf8 = true;
         try {
             StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)
@@ -52,9 +60,9 @@ public class HotkeyCharsetTest {
             utf8 = false;
         }
         if (utf8) {
-            throw new TestRunner.SkipException("native.encoding " + nativeName + " 의 '가' 바이트가 유효한 UTF-8임(전제 b 깨짐): 대체 경로를 탈 수 없음");
+            throw new TestRunner.SkipException("native.encoding " + nativeName + " 의 '" + sample + "' 바이트가 유효한 UTF-8임(전제 b 깨짐): 대체 경로를 탈 수 없음");
         }
-        assertEquals("a hotkeys file in native.encoding " + nativeName, KOREAN_LINE, read(bytes));
+        assertEquals("a hotkeys file in native.encoding " + nativeName, sampleLine, read(bytes));
     }
 
     private static String read(byte[] bytes) throws Exception {

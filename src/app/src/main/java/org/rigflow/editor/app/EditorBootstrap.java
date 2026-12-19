@@ -64,7 +64,9 @@ public final class EditorBootstrap {
     }
 
     public static void initPreferences(Editor editor) {
-        EditorGlobals.uiScale = (SharedLibraryLoader.os == Os.Windows) ? Toolkit.getDefaultToolkit().getScreenResolution() / 96.0f : 1.0f;
+        EditorGlobals.uiScale = (SharedLibraryLoader.os == Os.Windows && !java.awt.GraphicsEnvironment.isHeadless())
+                ? Toolkit.getDefaultToolkit().getScreenResolution() / 96.0f
+                : 1.0f;
         Gdx.files = new Lwjgl3Files();
         Prefs prefs = Prefs.loadPrefs();
         EditorGlobals.prefs = prefs;

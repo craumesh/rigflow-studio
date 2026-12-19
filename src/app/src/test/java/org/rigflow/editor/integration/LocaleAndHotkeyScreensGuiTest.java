@@ -168,10 +168,17 @@ public class LocaleAndHotkeyScreensGuiTest {
     public void c_hotkeysSavedInTheSystemCharsetShowTheirKey() throws Exception {
         GuiApp.startEditing();
         Charset system = Charset.forName(System.getProperty("native.encoding"));
-        char key = '가';
-        if (!system.newEncoder().canEncode(key)) {
-            throw new TestRunner.SkipException("native.encoding " + system.name() + " cannot encode " + key);
+        char found = 0;
+        for (char candidate : new char[]{'가', 'é', 'ü', 'ñ'}) {
+            if (system.newEncoder().canEncode(candidate)) {
+                found = candidate;
+                break;
+            }
         }
+        if (found == 0) {
+            throw new TestRunner.SkipException("native.encoding " + system.name() + " cannot encode any non-ASCII key");
+        }
+        final char key = found;
         try {
             StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
                     .decode(ByteBuffer.wrap(String.valueOf(key).getBytes(system)));

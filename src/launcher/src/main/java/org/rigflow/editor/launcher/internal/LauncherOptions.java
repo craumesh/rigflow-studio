@@ -6,6 +6,7 @@ import org.rigflow.editor.launcher.internal.LauncherPlatform;
 
 public final class LauncherOptions {
     public boolean commandLineMode;
+    public boolean mcpStdioMode;
     public boolean printVersion;
     private boolean cleanProject;
     public boolean testMode;
@@ -78,7 +79,7 @@ public final class LauncherOptions {
             if (handled) continue;
             optionName = argument;
             options = this;
-            if (!(optionName.equals("-s") || optionName.equals("--scale") || optionName.equals("-i") || optionName.equals("--input") || optionName.equals("-o") || optionName.equals("--output") || optionName.equals("-e") || optionName.equals("--export") || optionName.equals("--laf") || optionName.equals("-j") || optionName.equals("--project") || optionName.equals("-p") || optionName.equals("--pack") || optionName.equals("-c") || optionName.equals("--unpack") || optionName.equals("-n") || optionName.equals("--name"))) {
+            if (!(optionName.equals("-s") || optionName.equals("--scale") || optionName.equals("-i") || optionName.equals("--input") || optionName.equals("-o") || optionName.equals("--output") || optionName.equals("-e") || optionName.equals("--export") || optionName.equals("--laf") || optionName.equals("-j") || optionName.equals("--project") || optionName.equals("-p") || optionName.equals("--pack") || optionName.equals("-c") || optionName.equals("--unpack") || optionName.equals("-n") || optionName.equals("--name") || optionName.equals("--mcp-http") || optionName.equals("--run-tool") || optionName.equals("--tool-args") || optionName.equals("--run-workflow") || optionName.equals("--export-tool-schemas") || optionName.equals("--import-psd") || optionName.equals("--import-svg") || optionName.equals("--export-gltf") || optionName.equals("--export-inochi") || optionName.equals("--save-bundle") || optionName.equals("--load-bundle"))) {
                 this.handleUnknownArgument("Unrecognized command line parameter: " + argumentText);
             }
             if (value.length() == 0) {
@@ -168,6 +169,15 @@ public final class LauncherOptions {
                 options.clearPendingPaths();
                 continue;
             }
+            if (optionName.equals("--import-psd") || optionName.equals("--import-svg") || optionName.equals("--export-gltf") || optionName.equals("--export-inochi") || optionName.equals("--save-bundle") || optionName.equals("--load-bundle") || optionName.equals("--run-tool") || optionName.equals("--run-workflow")) {
+                options.commandLineMode = true;
+                options.clearPendingPaths();
+                continue;
+            }
+            if (optionName.equals("--mcp-http") || optionName.equals("--tool-args") || optionName.equals("--export-tool-schemas")) {
+                options.commandLineMode = true;
+                continue;
+            }
         }
         this.validatePendingPaths();
     }
@@ -189,6 +199,9 @@ public final class LauncherOptions {
                         this.fail("Missing input project for clean up.", true);
                     }
                     this.cleanProject = true;
+                } else if (argument.equals("--mcp")) {
+                    this.mcpStdioMode = true;
+                    this.commandLineMode = true;
                 } else if (argument.endsWith(".rigflow")) {
                     this.validatePendingPaths();
                     if (!new File(argument).exists()) {
@@ -304,6 +317,20 @@ public final class LauncherOptions {
         System.out.println();
         System.out.println("Project information:");
         System.out.println("-i, --input   Path to project or data file.");
+        System.out.println();
+        System.out.println("Headless automation & MCP:");
+        System.out.println("--mcp                         Run JSON-RPC 2.0 MCP server on stdin/stdout.");
+        System.out.println("--mcp-http <port>             Run loopback-only HTTP/1.1 MCP server.");
+        System.out.println("--run-tool <name>             Execute a built-in agent tool once.");
+        System.out.println("--tool-args <json>            JSON arguments for --run-tool or --run-workflow.");
+        System.out.println("--run-workflow <recipe|path>  Run a built-in recipe or JSON workflow file.");
+        System.out.println("--export-tool-schemas <dir>   Export MCP, OpenAI, and Gemini tool schemas.");
+        System.out.println("--import-psd <path>           Import PSD/KRA layered artwork headlessly.");
+        System.out.println("--import-svg <path>           Import SVG vector geometry headlessly.");
+        System.out.println("--export-gltf <path>          Export glTF/GLB asset.");
+        System.out.println("--export-inochi <path>        Export Inochi2D .inp/.inx asset.");
+        System.out.println("--save-bundle <dir>           Save split JSON .rigflow-proj bundle.");
+        System.out.println("--load-bundle <dir>           Load split JSON .rigflow-proj bundle.");
         if (includeExamples) {
             System.out.println();
             System.out.println("Examples:");

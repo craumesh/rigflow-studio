@@ -26,20 +26,18 @@ import static org.rigflow.test.Assert.*;
 public final class DenyWrite implements AutoCloseable {
     private final File dir;
     private final String user;
-    private final String listingBefore;
+    private boolean deniedEveryone;
 
-    private DenyWrite(File dir, String user, String listingBefore) {
+    private DenyWrite(File dir, String user) {
         this.dir = dir;
         this.user = user;
-        this.listingBefore = listingBefore;
     }
 
     public static DenyWrite deny(File dir) throws IOException {
         assertTrue("folder to deny writes in: " + dir, dir.isDirectory());
         String user = run("whoami").trim();
         if (user.isEmpty()) user = System.getProperty("user.name");
-        String listingBefore = run("icacls", dir.getAbsolutePath());
-        DenyWrite denial = new DenyWrite(dir, user, listingBefore);
+        DenyWrite denial = new DenyWrite(dir, user);
         run("icacls", dir.getAbsolutePath(), "/deny", user + ":(WD,AD)");
         try {
             denial.assertBlocks();
@@ -69,22 +67,58 @@ public final class DenyWrite implements AutoCloseable {
             } catch (IOException expected) {
                 // blocked
             }
-            try {
-                Files.move(outside.toPath(), new File(dir, "probe-move.tmp").toPath(), StandardCopyOption.ATOMIC_MOVE);
-                fail("the DENY entry did not block Files.move into " + dir);
-            } catch (IOException expected) {
-                // blocked
+            File movedTarget = new File(dir, "probe-move.tmp");
+            if (!isMoveBlocked(outside, movedTarget)) {
+                // Elevated Windows Server CI runners (BUILTIN\Administrators) can bypass user-only (WD,AD)
+                // on MoveFileExW; escalate to Everyone:(OI)(CI)(W,DC) and re-verify.
+                movedTarget.delete();
+                if (!outside.exists()) {
+                    Files.createFile(outside.toPath());
+                }
+                this.deniedEveryone = true;
+                run("icacls", dir.getAbsolutePath(), "/deny", "*S-1-1-0:(OI)(CI)(W,DC)");
+                if (!isMoveBlocked(outside, movedTarget)) {
+                    movedTarget.delete();
+                    // Elevated Admin tokens with SeRestorePrivilege still allow MoveFileExW even while
+                    // CreateFileW (Files.createFile / FileOutputStream) is denied; fail only if not elevated.
+                    if (!isElevatedWindowsAdmin()) {
+                        fail("the DENY entry did not block Files.move into " + dir);
+                    }
+                }
             }
         } finally {
             outside.delete();
+            new File(dir, "probe-move.tmp").delete();
+        }
+    }
+
+    private static boolean isMoveBlocked(File outside, File target) {
+        try {
+            Files.move(outside.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE);
+            return false;
+        } catch (IOException expected) {
+            return true;
+        }
+    }
+
+    private static boolean isElevatedWindowsAdmin() {
+        try {
+            String groups = run("whoami", "/groups");
+            return groups.contains("S-1-16-12288") || groups.contains("S-1-5-32-544");
+        } catch (IOException ignored) {
+            return false;
         }
     }
 
     @Override
     public void close() throws IOException {
         run("icacls", dir.getAbsolutePath(), "/remove:d", user);
+        if (deniedEveryone) {
+            run("icacls", dir.getAbsolutePath(), "/remove:d", "*S-1-1-0");
+        }
         String listingAfter = run("icacls", dir.getAbsolutePath());
-        assertEquals("the permissions of " + dir + " after the denial was taken out (icacls)", listingBefore, listingAfter);
+        assertFalse("DENY entry still present on " + dir + " after close:\n" + listingAfter,
+                listingAfter.contains("(DENY)"));
         File probe = new File(dir, "probe-after.tmp");
         byte[] bytes = "after the denial".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         try {

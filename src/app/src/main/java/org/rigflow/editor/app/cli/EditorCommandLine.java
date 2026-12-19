@@ -36,6 +36,7 @@ public final class EditorCommandLine {
     private String outputPath;
     private String packName;
     private String toolArgsJson;
+    private ExtendedCliCommand pendingToolArgsTarget;
     private final Array<String> projectPaths = new Array<>();
     private boolean cleanInput;
     private float scale = 1.0f;
@@ -146,63 +147,85 @@ public final class EditorCommandLine {
             if (arg.equals("--import-psd")) {
                 this.extendedCommands.add(new ExtendedCliCommand(ExtendedCliCommand.Kind.IMPORT_PSD, value, this.outputPath, null));
                 this.hasExtendedCommands = true;
+                this.pendingToolArgsTarget = null;
                 this.resetOptions();
                 continue;
             }
             if (arg.equals("--import-svg")) {
                 this.extendedCommands.add(new ExtendedCliCommand(ExtendedCliCommand.Kind.IMPORT_SVG, value, this.outputPath, null));
                 this.hasExtendedCommands = true;
+                this.pendingToolArgsTarget = null;
                 this.resetOptions();
                 continue;
             }
             if (arg.equals("--export-gltf")) {
                 this.extendedCommands.add(new ExtendedCliCommand(ExtendedCliCommand.Kind.EXPORT_GLTF, this.inputPath, value, null));
                 this.hasExtendedCommands = true;
+                this.pendingToolArgsTarget = null;
                 this.resetOptions();
                 continue;
             }
             if (arg.equals("--export-inochi")) {
                 this.extendedCommands.add(new ExtendedCliCommand(ExtendedCliCommand.Kind.EXPORT_INOCHI, this.inputPath, value, null));
                 this.hasExtendedCommands = true;
+                this.pendingToolArgsTarget = null;
                 this.resetOptions();
                 continue;
             }
             if (arg.equals("--save-bundle")) {
                 this.extendedCommands.add(new ExtendedCliCommand(ExtendedCliCommand.Kind.SAVE_BUNDLE, this.inputPath, value, null));
                 this.hasExtendedCommands = true;
+                this.pendingToolArgsTarget = null;
                 this.resetOptions();
                 continue;
             }
             if (arg.equals("--load-bundle")) {
                 this.extendedCommands.add(new ExtendedCliCommand(ExtendedCliCommand.Kind.LOAD_BUNDLE, value, this.outputPath, null));
                 this.hasExtendedCommands = true;
+                this.pendingToolArgsTarget = null;
                 this.resetOptions();
                 continue;
             }
             if (arg.equals("--mcp-http")) {
                 this.extendedCommands.add(new ExtendedCliCommand(ExtendedCliCommand.Kind.MCP_HTTP, null, value, null));
                 this.hasExtendedCommands = true;
+                this.pendingToolArgsTarget = null;
                 continue;
             }
             if (arg.equals("--tool-args")) {
-                this.toolArgsJson = value;
+                if (this.pendingToolArgsTarget != null && this.extendedCommands.size > 0
+                        && this.extendedCommands.peek() == this.pendingToolArgsTarget
+                        && this.pendingToolArgsTarget.extraArg == null) {
+                    ExtendedCliCommand prev = this.extendedCommands.pop();
+                    this.extendedCommands.add(new ExtendedCliCommand(prev.kind, prev.inputPath, prev.targetPath, value));
+                    this.pendingToolArgsTarget = null;
+                } else {
+                    this.toolArgsJson = value;
+                }
                 continue;
             }
             if (arg.equals("--run-tool")) {
-                this.extendedCommands.add(new ExtendedCliCommand(ExtendedCliCommand.Kind.RUN_TOOL, this.inputPath, value, this.toolArgsJson));
+                ExtendedCliCommand cmd = new ExtendedCliCommand(ExtendedCliCommand.Kind.RUN_TOOL, this.inputPath, value, this.toolArgsJson);
+                this.extendedCommands.add(cmd);
                 this.hasExtendedCommands = true;
+                this.pendingToolArgsTarget = (this.toolArgsJson == null) ? cmd : null;
                 this.toolArgsJson = null;
+                this.resetOptions();
                 continue;
             }
             if (arg.equals("--run-workflow")) {
-                this.extendedCommands.add(new ExtendedCliCommand(ExtendedCliCommand.Kind.RUN_WORKFLOW, this.inputPath, value, this.toolArgsJson));
+                ExtendedCliCommand cmd = new ExtendedCliCommand(ExtendedCliCommand.Kind.RUN_WORKFLOW, this.inputPath, value, this.toolArgsJson);
+                this.extendedCommands.add(cmd);
                 this.hasExtendedCommands = true;
+                this.pendingToolArgsTarget = (this.toolArgsJson == null) ? cmd : null;
                 this.toolArgsJson = null;
+                this.resetOptions();
                 continue;
             }
             if (arg.equals("--export-tool-schemas")) {
                 this.extendedCommands.add(new ExtendedCliCommand(ExtendedCliCommand.Kind.EXPORT_TOOL_SCHEMAS, null, value, null));
                 this.hasExtendedCommands = true;
+                this.pendingToolArgsTarget = null;
                 continue;
             }
             if (!arg.equals("-c") && !arg.equals("--unpack")) continue;

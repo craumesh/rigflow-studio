@@ -55,6 +55,7 @@ public final class StudioMenuBar extends Table {
         style.overFontColor = new Color(theme.textPrimary);
         style.checkedFontColor = new Color(theme.accentCyan);
         style.downFontColor = new Color(theme.accentCyan);
+        style.disabledFontColor = new Color(theme.textMuted.r, theme.textMuted.g, theme.textMuted.b, 0.45f);
         style.pressedOffsetY = 0.0f;
         return style;
     }
@@ -67,13 +68,18 @@ public final class StudioMenuBar extends Table {
         button.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
+                if (button.isDisabled()) {
+                    syncCheckedStates();
+                    return;
+                }
                 toggleMenu(kind, button);
+                syncCheckedStates();
             }
         });
         button.addListener(new InputListener() {
             @Override
             public void enter(InputEvent event, float x, float y, int pointer, Actor fromActor) {
-                if (pointer == -1 && activeMenu != null && !activeMenu.isHidden && activeKind != kind) {
+                if (!button.isDisabled() && pointer == -1 && activeMenu != null && !activeMenu.isHidden && activeKind != kind) {
                     openMenu(kind, button);
                 }
             }
@@ -81,11 +87,44 @@ public final class StudioMenuBar extends Table {
         return button;
     }
 
-    private void toggleMenu(MenuKind kind, TextButton anchor) {
-        if (EditorGlobals.ui != null && !EditorGlobals.ui.hasNoOpenDialog()) {
-            return;
+    public void setMenuDisabled(boolean disabled) {
+        Touchable touchable = disabled ? Touchable.disabled : Touchable.enabled;
+        this.fileButton.setDisabled(disabled);
+        this.editButton.setDisabled(disabled);
+        this.rigButton.setDisabled(disabled);
+        this.viewButton.setDisabled(disabled);
+        this.fileButton.setTouchable(touchable);
+        this.editButton.setTouchable(touchable);
+        this.rigButton.setTouchable(touchable);
+        this.viewButton.setTouchable(touchable);
+        if (disabled) {
+            this.closeOpenMenus();
+            this.syncCheckedStates();
         }
-        if (this.activeMenu != null && this.activeMenu.consumeSuppressReopen()) {
+    }
+
+    public boolean isMenuOpen() {
+        return this.activeMenu != null && !this.activeMenu.isHidden && this.activeMenu.hasParent();
+    }
+
+    private void syncCheckedStates() {
+        boolean open = this.activeMenu != null && !this.activeMenu.isHidden;
+        setCheckedSilently(this.fileButton, open && this.activeKind == MenuKind.FILE);
+        setCheckedSilently(this.editButton, open && this.activeKind == MenuKind.EDIT);
+        setCheckedSilently(this.rigButton, open && this.activeKind == MenuKind.RIG);
+        setCheckedSilently(this.viewButton, open && this.activeKind == MenuKind.VIEW);
+    }
+
+    private static void setCheckedSilently(TextButton button, boolean checked) {
+        button.setProgrammaticChangeEvents(false);
+        button.setChecked(checked);
+        button.setProgrammaticChangeEvents(true);
+    }
+
+    private void toggleMenu(MenuKind kind, TextButton anchor) {
+        if (EditorGlobals.ui != null && EditorGlobals.ui.isDialogOpen()) {
+            this.closeOpenMenus();
+            this.syncCheckedStates();
             return;
         }
         if (this.activeMenu != null && !this.activeMenu.isHidden && this.activeKind == kind) {
@@ -96,7 +135,8 @@ public final class StudioMenuBar extends Table {
     }
 
     private void openMenu(MenuKind kind, TextButton anchor) {
-        if (EditorGlobals.ui != null && !EditorGlobals.ui.hasNoOpenDialog()) {
+        if (EditorGlobals.ui != null && EditorGlobals.ui.isDialogOpen()) {
+            this.syncCheckedStates();
             return;
         }
         if (EditorGlobals.ui != null && EditorGlobals.ui.mainMenu != null && !EditorGlobals.ui.mainMenu.isHidden) {
@@ -117,8 +157,15 @@ public final class StudioMenuBar extends Table {
                 activeMenu = null;
                 activeKind = null;
             }
+            syncCheckedStates();
         });
-        menu.showMenu();
+        if (!menu.showMenu()) {
+            if (this.activeMenu == menu) {
+                this.activeMenu = null;
+                this.activeKind = null;
+            }
+        }
+        this.syncCheckedStates();
     }
 
     private static void populateFileMenu(HeaderDropdownMenu menu) {
@@ -424,9 +471,11 @@ public final class StudioMenuBar extends Table {
 
     public void closeOpenMenus() {
         if (this.activeMenu != null) {
-            this.activeMenu.hideImmediately();
+            HeaderDropdownMenu closing = this.activeMenu;
             this.activeMenu = null;
             this.activeKind = null;
+            closing.hideImmediately();
         }
+        this.syncCheckedStates();
     }
 }

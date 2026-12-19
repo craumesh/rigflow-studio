@@ -273,6 +273,28 @@ public class CliBatchRunnerTest {
         });
     }
 
+    @Test(timeout = 30000)
+    public void toolArgsAppliesRegardlessOfOrderAroundRunToolAndRunWorkflow() {
+        EditorCommandLine afterOrder = new EditorCommandLine(new String[] {
+                "--run-tool", "project.create", "--tool-args", "{\"name\":\"HeroAfter\",\"fps\":60}"
+        });
+        assertTrue("headless", afterOrder.headless);
+        assertEquals("extended command count", 1, afterOrder.extendedCommands.size);
+        assertEquals("RUN_TOOL target", "project.create", afterOrder.extendedCommands.first().targetPath);
+        assertEquals("tool-args after --run-tool", "{\"name\":\"HeroAfter\",\"fps\":60}", afterOrder.extendedCommands.first().extraArg);
+
+        EditorCommandLine beforeOrder = new EditorCommandLine(new String[] {
+                "--tool-args", "{\"name\":\"HeroBefore\",\"fps\":24}", "--run-tool", "project.create"
+        });
+        assertEquals("tool-args before --run-tool", "{\"name\":\"HeroBefore\",\"fps\":24}", beforeOrder.extendedCommands.first().extraArg);
+
+        EditorCommandLine workflowAfter = new EditorCommandLine(new String[] {
+                "--run-workflow", "audio_to_lipsync_puppet", "--tool-args", "{\"outInp\":\"custom.inp\"}"
+        });
+        assertEquals("RUN_WORKFLOW target", "audio_to_lipsync_puppet", workflowAfter.extendedCommands.first().targetPath);
+        assertEquals("tool-args after --run-workflow", "{\"outInp\":\"custom.inp\"}", workflowAfter.extendedCommands.first().extraArg);
+    }
+
     private static TimelineModel findRotateTimeline(AnimationModel anim) {
         for (TimelineGroupModel group : anim.timelineGroups) {
             for (TimelineModel tl : group.timelines) {

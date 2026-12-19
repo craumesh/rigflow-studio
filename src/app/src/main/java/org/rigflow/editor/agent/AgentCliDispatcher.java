@@ -4,7 +4,11 @@ import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import org.rigflow.editor.app.EditorGlobals;
 import org.rigflow.editor.app.cli.ExtendedCliCommand;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -12,7 +16,13 @@ import java.util.Map;
  * --run-tool, --run-workflow, and --export-tool-schemas.
  */
 public final class AgentCliDispatcher {
+    private static volatile OutputStream mcpStdioOutput;
+
     private AgentCliDispatcher() {}
+
+    public static void setMcpStdioOutput(OutputStream out) {
+        mcpStdioOutput = out;
+    }
 
     public static void dispatch(ExtendedCliCommand cmd) throws Exception {
         AgentSession session = new AgentSession(Path.of("."));
@@ -22,7 +32,8 @@ public final class AgentCliDispatcher {
         switch (cmd.kind) {
             case MCP_STDIO -> {
                 McpJsonRpcServer server = new McpJsonRpcServer(session);
-                server.serveStdio(System.in, System.out);
+                OutputStream out = mcpStdioOutput != null ? mcpStdioOutput : System.out;
+                server.serveStdio(System.in, out);
             }
             case MCP_HTTP -> {
                 int port = (cmd.targetPath == null || cmd.targetPath.isBlank()) ? 8765 : Integer.parseInt(cmd.targetPath);
@@ -42,7 +53,19 @@ public final class AgentCliDispatcher {
                 }
             }
             case RUN_WORKFLOW -> {
-                var rep = WorkflowRecipeRunner.runFile(session, Path.of(cmd.targetPath), Map.of());
+                Map<String, String> overrides = parseOverrides(cmd.extraArg);
+                Path candidate = Path.of(cmd.targetPath);
+                WorkflowRecipeRunner.RecipeReport rep;
+                if (Files.isRegularFile(candidate)) {
+                    rep = WorkflowRecipeRunner.runFile(session, candidate, overrides);
+                } else {
+                    String builtIn = WorkflowRecipeRunner.builtInRecipe(cmd.targetPath);
+                    if (builtIn != null && !builtIn.isBlank()) {
+                        rep = WorkflowRecipeRunner.runJson(session, builtIn, overrides);
+                    } else {
+                        throw new NoSuchFileException(cmd.targetPath);
+                    }
+                }
                 System.out.println(rep.toJson());
                 if (!rep.ok()) {
                     throw new IllegalStateException("Workflow failed: " + rep.name());
@@ -55,5 +78,22 @@ public final class AgentCliDispatcher {
             }
             default -> throw new IllegalArgumentException("Not an agent CLI command: " + cmd.kind);
         }
+    }
+
+    private static Map<String, String> parseOverrides(String extraArg) {
+        if (extraArg == null || extraArg.isBlank()) {
+            return Map.of();
+        }
+        JsonValue parsed = new JsonReader().parse(extraArg);
+        if (parsed == null || !parsed.isObject()) {
+            return Map.of();
+        }
+        Map<String, String> map = new LinkedHashMap<>();
+        for (JsonValue c = parsed.child; c != null; c = c.next) {
+            if (c.name != null && !c.isNull()) {
+                map.put(c.name, c.asString());
+            }
+        }
+        return map;
     }
 }

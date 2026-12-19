@@ -1203,6 +1203,18 @@ public final class Editor extends ApplicationAdapter {
             launcherVersion = launcherVersionRef;
             launcherInstance = launcherObjectRef;
             System.setProperty("java.util.logging.config.class", Object.class.getName());
+            boolean mcpStdioArg = false;
+            for (String arg : commandLineArgs) {
+                if ("--mcp".equals(arg.trim())) {
+                    mcpStdioArg = true;
+                    break;
+                }
+            }
+            if (mcpStdioArg) {
+                java.io.PrintStream rawStdout = System.out;
+                System.setOut(System.err);
+                org.rigflow.editor.agent.AgentCliDispatcher.setMcpStdioOutput(rawStdout);
+            }
             EditorGlobals.logInfo("Rigflow 1.0.0");
             EditorCommandLine commandLine = new EditorCommandLine(commandLineArgs);
             EditorGlobals.tempVec3A.set(0.0f, launcherBuildVersion, 1023.0f);
