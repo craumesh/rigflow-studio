@@ -525,8 +525,16 @@ train_aot() {
     java_bin="java"
   fi
   local aot_out="$HERE/build/libs/rigflow.aot"
+  rm -f "$aot_out" "$aot_out.config"
   echo "[train-aot] generating optional JDK 25 AOT cache: $aot_out"
-  "$java_bin" "${JVM_FLAGS[@]}" -XX:AOTCacheOutput="$aot_out" -jar "$HERE/build/libs/rigflow-launcher.jar" --version
+  "$java_bin" -XX:+UseCompactObjectHeaders -XX:AOTCacheOutput="$aot_out" -jar "$HERE/build/libs/rigflow-launcher.jar" --version
+  rm -f "$aot_out.config"
+  if [ ! -s "$aot_out" ]; then
+    echo "[train-aot] ERROR: AOT cache was not generated at $aot_out"
+    rc=1
+    return
+  fi
+  echo "[train-aot] generated $aot_out ($(du -sh "$aot_out" | cut -f1))"
 }
 
 runtime_sdk() {
@@ -546,9 +554,18 @@ runtime_sdk() {
     'RigFlow-Runtime-Facade: org.rigflow.runtime.RigFlowRuntimeFacade' \
     '' > "$manifest"
   local out_jar="$HERE/build/libs/rigflow-runtime.jar"
-  rm -f "$out_jar"
-  local -a jar_args=()
-  local pkg
+  local stage="$HERE/build/classes/runtime-sdk"
+  rm -rf "$stage" "$out_jar"
+  mkdir -p "$stage"
+  # Bundle pure Apache-2.0 libGDX core classes (gdx-*.jar, excluding backends/freetype) so
+  # rigflow-runtime.jar is self-contained without pulling any GPL/LGPL modules.
+  local gdx_core
+  gdx_core=$(find "$LIBS/gdx" -maxdepth 1 -name 'gdx-[0-9]*.jar' ! -name '*-natives-*' ! -name '*backend*' ! -name '*freetype*' | sort | head -n 1 || true)
+  if [ -n "$gdx_core" ] && [ -f "$gdx_core" ]; then
+    (cd "$stage" && "$JAR" xf "$gdx_core")
+    rm -rf "$stage/META-INF" "$stage/module-info.class"
+  fi
+  local pkg copied=0
   for pkg in \
     org/rigflow/runtime \
     org/rigflow/editor/model \
@@ -562,15 +579,27 @@ runtime_sdk() {
     org/rigflow/editor/compositing \
     org/rigflow/editor/project/io; do
     if [ -d "$src_classes/$pkg" ]; then
-      jar_args+=(-C "$src_classes" "$pkg")
+      mkdir -p "$stage/$pkg"
+      cp -r "$src_classes/$pkg/." "$stage/$pkg/"
+      copied=$((copied + 1))
     fi
   done
-  if [ "${#jar_args[@]}" -eq 0 ]; then
+  local extra_cls
+  for extra_cls in \
+    org/rigflow/editor/ui/tooltip/TooltipProvider.class \
+    org/rigflow/editor/preview/PreviewAnimationState.class \
+    org/rigflow/editor/properties/slot/SlotDarkColorSource.class; do
+    if [ -f "$src_classes/$extra_cls" ]; then
+      mkdir -p "$stage/$(dirname "$extra_cls")"
+      cp "$src_classes/$extra_cls" "$stage/$extra_cls"
+    fi
+  done
+  if [ "$copied" -eq 0 ]; then
     echo "[runtime-sdk] no runtime packages found in $src_classes"
     rc=1
     return
   fi
-  "$JAR" cfm "$out_jar" "$manifest" "${jar_args[@]}"
+  "$JAR" cfm "$out_jar" "$manifest" -C "$stage" .
   echo "[runtime-sdk] jar: $out_jar"
 }
 

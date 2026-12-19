@@ -237,6 +237,9 @@ public final class WelcomeScreen extends Table {
         }
         this.showing = true;
         this.hasBeenShown = true;
+        if (EditorGlobals.ui != null && EditorGlobals.ui.titleBarPanel != null) {
+            EditorGlobals.ui.titleBarPanel.closeAllHeaderMenus();
+        }
         ++this.showCount;
         this.shownAtStartup = this.showCount == 1 && EditorGlobals.advancedPrefs.showWelcome;
         this.showAtStartupCheckBox.setProgrammaticChangeEvents(false);

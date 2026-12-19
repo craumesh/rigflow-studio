@@ -5,13 +5,23 @@ import org.rigflow.editor.app.EditorGlobals;
 import org.rigflow.editor.runtime.Bone;
 import org.rigflow.editor.runtime.BoneData;
 import org.rigflow.editor.runtime.Skeleton;
+import org.rigflow.editor.runtime.SkeletonData;
 
 public final class EditorBone extends Bone {
+    private static final Skeleton FALLBACK_SKELETON = new Skeleton(new SkeletonData());
     public SkeletonModel skeletonModel;
     public BoneModel boneModel;
 
     public EditorBone(BoneData boneData) {
-        super(boneData, EditorGlobals.dummySkeleton, null);
+        super(boneData, defaultSkeleton(), null);
+    }
+
+    private static Skeleton defaultSkeleton() {
+        try {
+            return EditorGlobals.dummySkeleton != null ? EditorGlobals.dummySkeleton : FALLBACK_SKELETON;
+        } catch (NoClassDefFoundError ignored) {
+            return FALLBACK_SKELETON;
+        }
     }
 
     public void setSkeleton(Skeleton skeleton) {

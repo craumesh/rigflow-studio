@@ -21,7 +21,7 @@ extends TimerTask {
         }
         catch (Throwable throwable) {
             Throwable ignored = throwable;
-            throwable.printStackTrace(System.out);
+            throwable.printStackTrace(Launcher.options != null && Launcher.options.mcpStdioMode ? System.err : System.out);
         }
     }
 }

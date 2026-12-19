@@ -34,7 +34,7 @@ public class PopupMenuTable extends Table {
         @Override
         public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
             Actor target = event.getTarget();
-            if (isAscendantOf(target)) {
+            if (isAscendantOf(target) || isAnchorTarget(target)) {
                 return false;
             }
             for (Table submenu : submenus) {
@@ -152,6 +152,10 @@ public class PopupMenuTable extends Table {
         }
         EditorGlobals.stage.removeCaptureListener(this.dismissListener);
         return true;
+    }
+
+    protected boolean isAnchorTarget(Actor target) {
+        return false;
     }
 
     public boolean handleKeyDown(int keycode) {

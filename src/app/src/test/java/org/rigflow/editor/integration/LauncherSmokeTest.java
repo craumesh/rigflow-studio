@@ -470,6 +470,69 @@ public class LauncherSmokeTest {
     }
 
     /**
+     * Deployment-path check for the headless automation CLI and MCP stdio server invoked through rigflow-launcher.jar:
+     * --export-tool-schemas, --run-tool with --tool-args after it, --run-workflow with a built-in recipe name, and --mcp
+     * with pure UTF-8 JSON-RPC lines on stdout (no launcher/editor banners contaminating stdout).
+     */
+    @Test(timeout = TWO_CHILDREN_TEST_TIMEOUT)
+    public void j_extendedCliAndMcpStdioThroughLauncher() throws Exception {
+        File dir = TestFixtures.tempDir("rigflow-smoke-mcp-cli");
+        try {
+            File schemas = new File(dir, "schemas");
+            Child schemaChild = runChild(dir, new File(dir, "home-schemas"), Arrays.<String>asList(),
+                    Arrays.asList("--export-tool-schemas", schemas.getAbsolutePath()));
+            schemaChild.assertCleanExit("--export-tool-schemas");
+            for (String f : new String[] {"mcp-tools.json", "openai-tools.json", "gemini-tools.json", "mcp-client-config.json"}) {
+                assertTrue("schema file " + f + " exists", new File(schemas, f).isFile());
+            }
+
+            Child toolChild = runChild(dir, new File(dir, "home-tool"), Arrays.<String>asList(),
+                    Arrays.asList("--run-tool", "project.create", "--tool-args", "{\"name\":\"SmokeHero\",\"fps\":60}"));
+            toolChild.assertCleanExit("--run-tool");
+            assertTrue("run-tool applied --tool-args after --run-tool: " + toolChild.stdoutTail(),
+                    toolChild.stdout().contains("\"skeleton\":\"SmokeHero\"") && toolChild.stdout().contains("\"fps\":60.0"));
+
+            Child wfChild = runChild(dir, new File(dir, "home-wf"), Arrays.<String>asList(),
+                    Arrays.asList("--run-workflow", "audio_to_lipsync_puppet", "--tool-args", "{\"outInp\":\"talker.inp\"}"));
+            wfChild.assertCleanExit("--run-workflow");
+            assertTrue("built-in workflow succeeded: " + wfChild.stdoutTail(),
+                    wfChild.stdout().contains("\"name\":\"audio_to_lipsync_puppet\"") && wfChild.stdout().contains("\"ok\":true"));
+            assertTrue("built-in workflow wrote talker.inp", new File(dir, "talker.inp").isFile());
+
+            File mcpHome = new File(dir, "home-mcp");
+            assertTrue("mcp home", mcpHome.mkdirs());
+            List<String> mcpCmd = childCommand(mcpHome, Arrays.<String>asList(), Arrays.asList("--mcp"));
+            ProcessBuilder pb = new ProcessBuilder(mcpCmd);
+            pb.directory(dir);
+            Process proc = pb.start();
+            String reqs = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}\n"
+                    + "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\",\"params\":{}}\n";
+            try (java.io.OutputStream os = proc.getOutputStream()) {
+                os.write(reqs.getBytes(StandardCharsets.UTF_8));
+                os.flush();
+            }
+            byte[] stdoutBytes = proc.getInputStream().readAllBytes();
+            byte[] stderrBytes = proc.getErrorStream().readAllBytes();
+            assertTrue("mcp child finished", proc.waitFor(CHILD_LIMIT_SECONDS, TimeUnit.SECONDS));
+            String mcpOut = new String(stdoutBytes, StandardCharsets.UTF_8);
+            String mcpErr = new String(stderrBytes, StandardCharsets.UTF_8);
+            assertEquals("mcp child exit 0\n--- stderr ---\n" + mcpErr, 0, proc.exitValue());
+            List<String> lines = new ArrayList<>();
+            for (String line : mcpOut.split("\r?\n")) {
+                if (!line.trim().isEmpty()) lines.add(line.trim());
+            }
+            assertEquals("pure JSON-RPC stdout has exactly 2 lines (got: " + lines + ")", 2, lines.size());
+            for (String line : lines) {
+                assertTrue("stdout line must be pure JSON object: " + line, line.startsWith("{") && line.endsWith("}"));
+            }
+            assertTrue("initialize response present", lines.get(0).contains("\"id\":1") && lines.get(0).contains("\"rigflow-mcp\""));
+            assertTrue("tools/list response present", lines.get(1).contains("\"id\":2") && lines.get(1).contains("\"project.create\""));
+        } finally {
+            TestFixtures.deleteRecursively(dir);
+        }
+    }
+
+    /**
      * Starts the launcher jar with no arguments the way PerfBaselineGuiTest.launchOnce does (hidden editor window, English
      * locale, closed proxy port, its own user.home), waits up to CHILD_LIMIT_SECONDS for the "Started." line on stdout, then ends
      * the process and reads both streams to the end. The wait limit is the one the other children of this class have.

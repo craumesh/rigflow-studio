@@ -160,4 +160,56 @@ public class WelcomeGuiTest {
         GuiApp.key(GLFW.GLFW_KEY_ESCAPE, 0);
         GuiApp.waitFor("the welcome screen to close", 10000, () -> !welcome.showing);
     }
+
+    @Test(timeout = 60000)
+    public void fTopMenuBarDisabledOnWelcomeAndTogglesCleanlyInEditor() throws Exception {
+        WelcomeScreen welcome = show();
+        org.rigflow.editor.ui.titlebar.StudioMenuBar menuBar = GuiApp.ui(() -> EditorGlobals.ui.titleBarPanel.studioMenuBar);
+        com.badlogic.gdx.scenes.scene2d.ui.TextButton fileBtn = (com.badlogic.gdx.scenes.scene2d.ui.TextButton) GuiApp.getField(menuBar, "fileButton");
+        com.badlogic.gdx.scenes.scene2d.ui.TextButton editBtn = (com.badlogic.gdx.scenes.scene2d.ui.TextButton) GuiApp.getField(menuBar, "editButton");
+        com.badlogic.gdx.scenes.scene2d.ui.TextButton rigBtn = (com.badlogic.gdx.scenes.scene2d.ui.TextButton) GuiApp.getField(menuBar, "rigButton");
+        com.badlogic.gdx.scenes.scene2d.ui.TextButton viewBtn = (com.badlogic.gdx.scenes.scene2d.ui.TextButton) GuiApp.getField(menuBar, "viewButton");
+
+        // 1. On Welcome screen: File/Edit/Rig/View are disabled and clicking them must not leave checked highlights or open menus.
+        assertTrue("file disabled on welcome", GuiApp.ui(fileBtn::isDisabled));
+        assertTrue("view disabled on welcome", GuiApp.ui(viewBtn::isDisabled));
+        GuiApp.click(fileBtn);
+        GuiApp.click(editBtn);
+        GuiApp.click(rigBtn);
+        GuiApp.click(viewBtn);
+        assertFalse("menu bar stays closed on welcome", GuiApp.ui(menuBar::isMenuOpen));
+        assertFalse("file not stuck checked on welcome", GuiApp.ui(fileBtn::isChecked));
+        assertFalse("edit not stuck checked on welcome", GuiApp.ui(editBtn::isChecked));
+        assertFalse("rig not stuck checked on welcome", GuiApp.ui(rigBtn::isChecked));
+        assertFalse("view not stuck checked on welcome", GuiApp.ui(viewBtn::isChecked));
+
+        // 2. Close Welcome screen and verify toggle open/close by clicking the same menu button again.
+        GuiApp.key(GLFW.GLFW_KEY_ESCAPE, 0);
+        GuiApp.waitFor("the welcome screen to close", 10000, () -> !welcome.showing && welcome.getStage() == null);
+        GuiApp.settle();
+        assertFalse("view enabled in editor", GuiApp.ui(viewBtn::isDisabled));
+
+        GuiApp.click(viewBtn);
+        assertTrue("view menu opens on first click", GuiApp.ui(menuBar::isMenuOpen));
+        assertTrue("view button checked while open", GuiApp.ui(viewBtn::isChecked));
+
+        // Clicking View a second time must close the dropdown and clear the checked state.
+        GuiApp.click(viewBtn);
+        assertFalse("view menu closes on second click", GuiApp.ui(menuBar::isMenuOpen));
+        assertFalse("view button unchecked after closing", GuiApp.ui(viewBtn::isChecked));
+
+        // Opening File, switching to Edit on hover, then dismissing with Escape.
+        GuiApp.click(fileBtn);
+        assertTrue("file menu opens", GuiApp.ui(menuBar::isMenuOpen));
+        assertTrue("file checked", GuiApp.ui(fileBtn::isChecked));
+        com.badlogic.gdx.math.Vector2 editCenter = GuiApp.center(editBtn);
+        GuiApp.moveTo(editCenter.x, editCenter.y);
+        GuiApp.settle();
+        assertTrue("edit checked after hover switch", GuiApp.ui(editBtn::isChecked));
+        assertFalse("file unchecked after hover switch", GuiApp.ui(fileBtn::isChecked));
+        GuiApp.key(GLFW.GLFW_KEY_ESCAPE, 0);
+        GuiApp.settle();
+        assertFalse("menu closes on Escape", GuiApp.ui(menuBar::isMenuOpen));
+        assertFalse("edit unchecked after Escape", GuiApp.ui(editBtn::isChecked));
+    }
 }

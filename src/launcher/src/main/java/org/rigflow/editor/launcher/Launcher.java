@@ -117,19 +117,21 @@ extends JPanel {
             Launcher.options.commandLineMode = true;
         }
 
-        GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
-        if (ge == null) {
-            Launcher.logError("Invalid local graphics environment.", null);
-        } else {
-            GraphicsDevice gd = ge.getDefaultScreenDevice();
-            if (gd == null) {
-                Launcher.logError("Invalid default screen device.", null);
+        if (!GraphicsEnvironment.isHeadless()) {
+            GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
+            if (ge == null) {
+                Launcher.logError("Invalid local graphics environment.", null);
             } else {
-                GraphicsConfiguration gc = gd.getDefaultConfiguration();
-                if (gc == null) {
-                    Launcher.logError("Invalid default screen device configuration.", null);
-                } else if (gc.getDefaultTransform() == null) {
-                    Launcher.logError("Invalid default screen device transform.", null);
+                GraphicsDevice gd = ge.getDefaultScreenDevice();
+                if (gd == null) {
+                    Launcher.logError("Invalid default screen device.", null);
+                } else {
+                    GraphicsConfiguration gc = gd.getDefaultConfiguration();
+                    if (gc == null) {
+                        Launcher.logError("Invalid default screen device configuration.", null);
+                    } else if (gc.getDefaultTransform() == null) {
+                        Launcher.logError("Invalid default screen device transform.", null);
+                    }
                 }
             }
         }
@@ -172,7 +174,7 @@ extends JPanel {
 
         this.currentVersion = "1.0.0";
 
-        if (!Launcher.options.printVersion) {
+        if (!Launcher.options.printVersion && !Launcher.options.mcpStdioMode) {
             System.out.println(System.getProperty("os.name") + " " + System.getProperty("os.arch") + " " + System.getProperty("os.version"));
         }
 
@@ -276,11 +278,13 @@ extends JPanel {
         Color mutedColor = Color.LIGHT_GRAY;
         Color textColor = Color.WHITE;
         g2.setColor(mutedColor);
-        int rowGap = Math.round((float)this.lineSpacing * 0.6f);
-        int footerY = this.footerTop + this.fontAscent + this.footerHeight / 2 - ((this.fontAscent << 1) + rowGap) / 2;
-        int footerX = this.scaleX(78.0f);
-        g2.drawString("RigFlow Studio", footerX, footerY);
-        g2.drawString("Version 1.0.0", footerX, footerY + rowGap + this.fontAscent);
+        // The background artwork already renders the [R] RIGFLOW mark on the left side of the footer;
+        // render the version string cleanly right-aligned on a single baseline without overlapping or wrapping.
+        String footerVersion = "Version 1.0.0";
+        int footerVersionWidth = this.fontMetrics.stringWidth(footerVersion);
+        int footerX = this.panelWidth - this.scaleX(22.0f) - footerVersionWidth;
+        int footerBaselineY = this.footerTop + (this.footerHeight + this.fontAscent - this.fontMetrics.getDescent()) / 2;
+        g2.drawString(footerVersion, footerX, footerBaselineY);
         if (this.controlsVisible) {
             this.retryButton.visible = this.retryEnabled;
             this.closeButton.visible = true;
@@ -536,9 +540,11 @@ extends JPanel {
             SingleInstanceLock.release();
         }
         if (!Launcher.options.printVersion) {
-            LauncherErrorHandler.install();
+            LauncherErrorHandler.install(Launcher.options.mcpStdioMode);
         }
-        GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().getDefaultConfiguration().getDefaultTransform();
+        if (!GraphicsEnvironment.isHeadless()) {
+            GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().getDefaultConfiguration().getDefaultTransform();
+        }
         EventQueue.invokeLater(new LookAndFeelSetupTask());
     }
 

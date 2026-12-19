@@ -5,6 +5,7 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.scenes.scene2d.Actor;
+import com.badlogic.gdx.scenes.scene2d.Group;
 import com.badlogic.gdx.scenes.scene2d.actions.Actions;
 import com.badlogic.gdx.scenes.scene2d.ui.Button;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
@@ -69,11 +70,21 @@ public final class HeaderDropdownMenu extends PopupMenuTable {
     }
 
     @Override
+    protected boolean isAnchorTarget(Actor target) {
+        if (this.anchorActor == null || target == null) {
+            return false;
+        }
+        return target == this.anchorActor
+                || (this.anchorActor instanceof Group g && g.isAscendantOf(target));
+    }
+
+    @Override
     public boolean showMenu() {
         this.suppressNextAnchorOpen = false;
         this.pack();
         this.setWidth(Math.max(196.0f, this.getWidth()));
         if (!super.showMenu()) {
+            this.uncheckAnchor();
             return false;
         }
         EditorGlobals.finishActions(this);
@@ -105,10 +116,10 @@ public final class HeaderDropdownMenu extends PopupMenuTable {
     @Override
     public boolean hideMenu() {
         this.suppressNextAnchorOpen = this.isPointerOverAnchor();
+        this.uncheckAnchor();
         if (!super.hideMenu()) {
             return false;
         }
-        this.uncheckAnchor();
         this.getColor().a = 1.0f;
         this.addAction(Actions.sequence(Actions.fadeOut(0.08f, Interpolation.pow2Out), Actions.removeActor()));
         if (this.onHideCallback != null) {
@@ -119,11 +130,11 @@ public final class HeaderDropdownMenu extends PopupMenuTable {
 
     public void hideImmediately() {
         this.suppressNextAnchorOpen = false;
+        this.uncheckAnchor();
         if (!super.hideMenu()) {
             this.remove();
             return;
         }
-        this.uncheckAnchor();
         this.clearActions();
         this.getColor().a = 1.0f;
         this.remove();

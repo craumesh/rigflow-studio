@@ -129,10 +129,10 @@ public final class LauncherPlatform {
         linux = System.getProperty("os.name").contains("Linux");
         is64Bit = System.getProperty("os.arch").equals("amd64") || System.getProperty("os.arch").equals("x86_64");
         uiScale = 1.0f;
-        if (windows) {
+        if (windows && !java.awt.GraphicsEnvironment.isHeadless()) {
             uiScale = (float)Toolkit.getDefaultToolkit().getScreenResolution() / 96.0f;
         }
-        if (mac) {
+        if (mac && !java.awt.GraphicsEnvironment.isHeadless()) {
             Object scaleFactor = Toolkit.getDefaultToolkit().getDesktopProperty("apple.awt.contentScaleFactor");
             if (scaleFactor instanceof Float && ((Float)scaleFactor).intValue() == 2) {
                 uiScale = 2.0f;

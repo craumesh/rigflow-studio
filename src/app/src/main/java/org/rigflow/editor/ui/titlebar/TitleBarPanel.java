@@ -421,10 +421,18 @@ public final class TitleBarPanel extends Table {
         }
         super.draw(batch, parentAlpha);
         boolean disableControls = EditorGlobals.ui.isDialogOpen();
+        this.studioMenuBar.setMenuDisabled(disableControls);
         this.viewsMinimizeButton.setDisabled(disableControls);
         this.hoverSelectBox.setDisabled(disableControls);
         this.commandPaletteButton.setDisabled(disableControls);
+        this.commandPaletteButton.setTouchable(disableControls ? Touchable.disabled : Touchable.enabled);
         this.presetSwitcherButton.setDisabled(disableControls);
+        this.presetSwitcherButton.setTouchable(disableControls ? Touchable.disabled : Touchable.enabled);
+        if (disableControls && this.presetMenu != null && !this.presetMenu.isHidden) {
+            this.presetMenu.hideImmediately();
+            this.presetMenu = null;
+            setPresetButtonChecked(false);
+        }
         if (EditorGlobals.advancedPrefs.showFPS && EditorGlobals.editor.isPlayingAnimation() && EditorGlobals.ui.hasNoOpenDialog()) {
             float indicatorX = this.viewsTable.localToAscendantCoordinates(this, EditorGlobals.tempVec2(0.0f, 0.0f)).x;
             float indicatorY = this.getY() + this.getHeight() * 0.5f + EditorGlobals.defaultFont.getCapHeight() * 0.5f;
@@ -456,6 +464,9 @@ public final class TitleBarPanel extends Table {
         this.commandPaletteButton.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
+                if (commandPaletteButton.isDisabled()) {
+                    return;
+                }
                 if (EditorGlobals.ui != null) {
                     EditorGlobals.ui.toggleCommandPalette();
                 }
@@ -465,6 +476,10 @@ public final class TitleBarPanel extends Table {
         this.presetSwitcherButton.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
+                if (presetSwitcherButton.isDisabled()) {
+                    setPresetButtonChecked(false);
+                    return;
+                }
                 togglePresetMenu();
             }
         });
@@ -714,8 +729,15 @@ public final class TitleBarPanel extends Table {
         }
     }
 
+    private void setPresetButtonChecked(boolean checked) {
+        this.presetSwitcherButton.setProgrammaticChangeEvents(false);
+        this.presetSwitcherButton.setChecked(checked);
+        this.presetSwitcherButton.setProgrammaticChangeEvents(true);
+    }
+
     private void togglePresetMenu() {
-        if (EditorGlobals.ui != null && !EditorGlobals.ui.hasNoOpenDialog()) {
+        if (EditorGlobals.ui != null && EditorGlobals.ui.isDialogOpen()) {
+            setPresetButtonChecked(false);
             return;
         }
         if (this.studioMenuBar != null) {
@@ -724,14 +746,12 @@ public final class TitleBarPanel extends Table {
         if (EditorGlobals.ui != null && EditorGlobals.ui.mainMenu != null && !EditorGlobals.ui.mainMenu.isHidden) {
             EditorGlobals.ui.mainMenu.hideMenu();
         }
-        if (this.presetMenu != null) {
-            if (this.presetMenu.consumeSuppressReopen()) {
-                return;
-            }
-            if (!this.presetMenu.isHidden) {
-                this.presetMenu.hideImmediately();
-                return;
-            }
+        if (this.presetMenu != null && !this.presetMenu.isHidden) {
+            HeaderDropdownMenu closing = this.presetMenu;
+            this.presetMenu = null;
+            closing.hideImmediately();
+            setPresetButtonChecked(false);
+            return;
         }
         HeaderDropdownMenu menu = new HeaderDropdownMenu(this.presetSwitcherButton, true);
         WorkspaceLayoutPreset activePreset = EditorGlobals.ui != null && EditorGlobals.ui.currentLayoutPreset != null
@@ -750,8 +770,14 @@ public final class TitleBarPanel extends Table {
             if (this.presetMenu == menu) {
                 this.presetMenu = null;
             }
+            setPresetButtonChecked(false);
         });
-        menu.showMenu();
+        if (!menu.showMenu()) {
+            if (this.presetMenu == menu) {
+                this.presetMenu = null;
+            }
+            setPresetButtonChecked(false);
+        }
     }
 
     public void setProjectTitle(String title) {

@@ -39,6 +39,9 @@ public final class SplitProjectBundleIO {
 
     public record LoadedBundle(Project project, Map<String, String> sidecars, boolean restoredFromBinarySnapshot) {}
 
+    /** Editor-free runtime view of a split bundle for {@code rigflow-runtime.jar} consumers. */
+    public record RuntimeBundle(SkeletonModel skeleton, Map<String, String> sidecars) {}
+
     private SplitProjectBundleIO() {}
 
     public static BundleSummary saveBundle(Project project, Path bundleDir, boolean includeBinarySnapshot) throws IOException {
@@ -218,6 +221,50 @@ public final class SplitProjectBundleIO {
         }
 
         return new LoadedBundle(project, sidecars, restoredBinary);
+    }
+
+    /**
+     * Loads the first skeleton and raw sidecar JSON maps from a split bundle without instantiating
+     * editor-only {@link Project} types, keeping {@code rigflow-runtime.jar} self-contained.
+     */
+    public static RuntimeBundle loadRuntimeBundle(Path bundleDir) throws IOException {
+        Path projJsonPath = bundleDir.resolve("project.json");
+        if (!Files.exists(projJsonPath)) {
+            throw new IOException("Missing project.json in bundle: " + bundleDir);
+        }
+        SkeletonModel firstSkeleton = null;
+        JsonValue projRoot = new JsonReader().parse(Files.readString(projJsonPath, StandardCharsets.UTF_8));
+        JsonValue skArr = projRoot.get("skeletons");
+        if (skArr != null && skArr.isArray() && skArr.child != null) {
+            String safeSk = sanitizeSegment(skArr.child.asString());
+            Path skFile = bundleDir.resolve("skeletons").resolve(safeSk).resolve("skeleton.json");
+            if (Files.exists(skFile)) {
+                firstSkeleton = deserializeSkeleton(Files.readString(skFile, StandardCharsets.UTF_8), null);
+                Path animDir = bundleDir.resolve("skeletons").resolve(safeSk).resolve("animations");
+                if (Files.isDirectory(animDir)) {
+                    try (var stream = Files.list(animDir)) {
+                        for (Path af : stream.filter(p -> p.toString().endsWith(".json")).sorted().toList()) {
+                            JsonValue ar = new JsonReader().parse(Files.readString(af, StandardCharsets.UTF_8));
+                            AnimationModel am = new AnimationModel();
+                            am.skeleton = firstSkeleton;
+                            am.name = ar.getString("name", af.getFileName().toString().replace(".json", ""));
+                            am.loopEnabled = ar.getBoolean("loop", true);
+                            am.exportEnabled = ar.getBoolean("export", true);
+                            firstSkeleton.animations.add(am);
+                        }
+                    }
+                }
+            }
+        }
+        Map<String, String> sidecars = new LinkedHashMap<>();
+        String[] sidecarNames = { "physics", "puppet", "nla", "warps", "compositing" };
+        for (String sc : sidecarNames) {
+            Path f = bundleDir.resolve("sidecars").resolve(sc + ".json");
+            if (Files.exists(f)) {
+                sidecars.put(sc, Files.readString(f, StandardCharsets.UTF_8));
+            }
+        }
+        return new RuntimeBundle(firstSkeleton, sidecars);
     }
 
     public static boolean verifyManifest(Path bundleDir) throws IOException {

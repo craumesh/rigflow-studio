@@ -8,7 +8,6 @@ import org.rigflow.editor.live.AnimationStateMachine;
 import org.rigflow.editor.model.SkeletonModel;
 import org.rigflow.editor.nla.NlaSequencer;
 import org.rigflow.editor.physics.SpringPhysicsManager;
-import org.rigflow.editor.project.Project;
 import org.rigflow.editor.project.io.SplitProjectBundleIO;
 import org.rigflow.editor.puppet.PuppetRigManager;
 import java.nio.file.Path;
@@ -45,12 +44,9 @@ public final class RigFlowRuntimeFacade {
     }
 
     public static RigFlowRuntimeFacade loadFromBundle(Path bundleDir) throws Exception {
-        SplitProjectBundleIO.LoadedBundle loaded = SplitProjectBundleIO.loadBundle(bundleDir, false);
+        SplitProjectBundleIO.RuntimeBundle loaded = SplitProjectBundleIO.loadRuntimeBundle(bundleDir);
         RigFlowRuntimeFacade facade = new RigFlowRuntimeFacade();
-        Project project = loaded.project();
-        if (project != null && project.skeletons != null && project.skeletons.size > 0) {
-            facade.skeleton = project.skeletons.first();
-        }
+        facade.skeleton = loaded.skeleton();
         Map<String, String> sidecars = loaded.sidecars();
         if (sidecars != null) {
             facade.loadSidecarMap(sidecars);

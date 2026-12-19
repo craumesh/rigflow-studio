@@ -1,5 +1,4 @@
 Manifest-Version: 1.0
-Class-Path: .
 Main-Class: org.rigflow.editor.launcher.Launcher
 Implementation-Title: Rigflow Launcher
 Implementation-Version: 1.0.0

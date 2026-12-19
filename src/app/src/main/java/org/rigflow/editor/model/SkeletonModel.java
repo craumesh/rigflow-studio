@@ -146,19 +146,35 @@ public final class SkeletonModel extends DrawOrderModel implements DeletableMode
     public final Array<Object> expandedEventFolders = new Array<>();
     public TreeFolderModel pinnedSkinsRoot = TreeFolderModel.createRoot(this, null);
 
+    private static boolean isInteractiveEditor() {
+        try {
+            return EditorGlobals.commandLine != null && !EditorGlobals.commandLine.headless;
+        } catch (NoClassDefFoundError ignored) {
+            return false;
+        }
+    }
+
+    private static void countReadSkeletonSafe() {
+        try {
+            ProjectIO.countReadSkeleton();
+        } catch (NoClassDefFoundError ignored) {
+            // Standalone rigflow-runtime.jar omits editor-only IO helpers.
+        }
+    }
+
     public SkeletonModel() {
         this.pinnedSkinsRoot.items = this.pinnedSkins;
-        if (!EditorGlobals.commandLine.headless) {
+        if (isInteractiveEditor()) {
             this.imagesNode = new SkeletonImagesTreeNode(this);
             this.audioNode = new SkeletonAudioTreeNode(this);
         }
-        ProjectIO.countReadSkeleton();
+        countReadSkeletonSafe();
     }
 
     public SkeletonModel(SkeletonModel source, Project project) {
         super(source);
         this.pinnedSkinsRoot.items = this.pinnedSkins;
-        if (!EditorGlobals.commandLine.headless) {
+        if (isInteractiveEditor()) {
             this.imagesNode = new SkeletonImagesTreeNode(this);
             this.audioNode = new SkeletonAudioTreeNode(this);
         }

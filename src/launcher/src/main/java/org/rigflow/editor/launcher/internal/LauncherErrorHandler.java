@@ -19,19 +19,29 @@ public final class LauncherErrorHandler {
     static volatile Class externalHandlerClass;
 
     public static void install() {
+        LauncherErrorHandler.install(false);
+    }
+
+    public static void install(boolean mcpStdio) {
         Thread.setDefaultUncaughtExceptionHandler(new LauncherUncaughtExceptionHandler());
         try {
             FileOutputStream logFile = new FileOutputStream(LauncherPlatform.getDataFile("rigflow.log", false));
             // rigflow.log gets UTF-8; the console gets the same text in its own charset (stdout.encoding).
-            System.setOut(new PrintStream(new LauncherOutputStream(new ConsoleTranscoder(System.out), logFile), true, StandardCharsets.UTF_8));
+            // In --mcp stdio mode, leave System.out untouched as raw UTF-8 for JSON-RPC framing.
+            if (!mcpStdio) {
+                System.setOut(new PrintStream(new LauncherOutputStream(new ConsoleTranscoder(System.out), logFile), true, StandardCharsets.UTF_8));
+            }
             System.setErr(new PrintStream(new LauncherOutputStream(new ConsoleTranscoder(System.err), logFile), true, StandardCharsets.UTF_8));
         }
         catch (Throwable throwable) {
-            System.out.println("ERROR: Unable to set log streams.");
-            throwable.printStackTrace(System.out);
+            PrintStream errOut = mcpStdio ? System.err : System.out;
+            errOut.println("ERROR: Unable to set log streams.");
+            throwable.printStackTrace(errOut);
         }
-        System.out.println("Rigflow Launcher 1.0.0");
-        System.out.println("RigFlow");
+        if (!mcpStdio) {
+            System.out.println("Rigflow Launcher 1.0.0");
+            System.out.println("RigFlow");
+        }
     }
 
     public static void handle(Throwable error) {
@@ -49,8 +59,9 @@ public final class LauncherErrorHandler {
             }
             handlingError = true;
         }
-        System.out.println("ERROR: An unexpected error has occurred:");
-        error.printStackTrace(System.out);
+        PrintStream errOut = (Launcher.options != null && Launcher.options.mcpStdioMode) ? System.err : System.out;
+        errOut.println("ERROR: An unexpected error has occurred:");
+        error.printStackTrace(errOut);
         if (Launcher.options.commandLineMode) {
             Runtime.getRuntime().halt(1);
         }
