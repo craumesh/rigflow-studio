@@ -1,0 +1,253 @@
+# Rigflow hotkeys
+#
+# One action per line:  Action Name: key, key, ...
+# A key is optional modifiers joined with "+" (ctrl or cmd, shift, alt or opt) followed by
+# a QWERTY key name (A, F1, DELETE, NUM_1, LEFT_BRACKET, ...) or a quoted character such as ','.
+# Keys are named by their position on a QWERTY (US) keyboard; the keyboard layout chosen in
+# Settings translates them. Leave the right side empty to unmap an action.
+# Lines starting with # are comments. Missing actions are added back with their defaults.
+
+[General]
+Undo: ctrl + Z
+Redo: ctrl + shift + Z, ctrl + Y
+Setup/Animate Mode: TAB
+Rulers: ctrl + shift + R
+Zoom To Fit: ctrl + shift + F
+Zoom To 100%: ctrl + F
+Lock Zoom:
+Fullscreen: F11
+Always On Top: ctrl + shift + alt + T
+Instant Tooltips: F1
+Hotkey Popups: ctrl + shift + K
+Pan Drag: J
+Zoom Drag: U
+Pan Move:
+Zoom Move:
+
+[Views]
+Minimize Views: F9
+Tree View: alt + 1
+Dopesheet View: alt + 2
+Graph View: alt + 3
+Preview View: alt + 4
+Weights View: alt + 5
+Skins View: alt + 6
+Animations View: alt + A
+Audio View: alt + U
+Ghosting View: alt + G
+Metrics View: alt + I
+Mesh Tools View: alt + M
+Outline View: alt + O
+Playback View: alt + P
+Slot Color View: alt + C
+Timeline View: alt + L
+
+[Tools]
+Shear Tool: Z
+Scale Tool: X
+Rotate Tool: C
+Translate Tool: V
+Pose Tool: B
+Create Tool: N
+Weights Tool: G
+Last Tool: GRAVE
+Local Axes: alt + Q
+Parent Axes: alt + W
+World Axes: alt + E
+Bone Compensation: shift + B
+Image Compensation: shift + I
+Nudge Up: shift + UP
+Nudge Up (10): UP
+Nudge Down: shift + DOWN
+Nudge Down (10): DOWN
+Nudge Left: shift + LEFT
+Nudge Left (10): LEFT
+Nudge Right: shift + RIGHT
+Nudge Right (10): RIGHT
+Hide Selection:
+
+[Options]
+Select Bones: ctrl + shift + B
+Show Bones: ctrl + B
+Bone Names: ctrl + shift + alt + B
+Select Images: ctrl + shift + I
+Show Images: ctrl + I
+Image Names: ctrl + shift + alt + I
+Select Others:
+Show Others:
+Other Names:
+Auto Scroll: ctrl + SLASH
+Scroll To Selected: SLASH
+
+[Selection]
+Deselect: SPACE, ESCAPE
+Previous Selection: PAGE_DOWN
+Next Selection: PAGE_UP
+Store Selection 0: ctrl + 0
+Store Selection 1: ctrl + 1
+Store Selection 2: ctrl + 2
+Store Selection 3: ctrl + 3
+Store Selection 4: ctrl + 4
+Store Selection 5: ctrl + 5
+Store Selection 6: ctrl + 6
+Store Selection 7: ctrl + 7
+Store Selection 8: ctrl + 8
+Store Selection 9: ctrl + 9
+Set Selection 0: 0
+Set Selection 1: 1
+Set Selection 2: 2
+Set Selection 3: 3
+Set Selection 4: 4
+Set Selection 5: 5
+Set Selection 6: 6
+Set Selection 7: 7
+Set Selection 8: 8
+Set Selection 9: 9
+Add Selection 0: shift + 0
+Add Selection 1: shift + 1
+Add Selection 2: shift + 2
+Add Selection 3: shift + 3
+Add Selection 4: shift + 4
+Add Selection 5: shift + 5
+Add Selection 6: shift + 6
+Add Selection 7: shift + 7
+Add Selection 8: shift + 8
+Add Selection 9: shift + 9
+Cut: ctrl + X, shift + DELETE
+Copy: ctrl + C, ctrl + INSERT
+Paste: ctrl + V, shift + INSERT
+Delete: DELETE, BACKSPACE
+Rename: F2
+Duplicate: ctrl + D
+Visibility: H
+Show All Bones/Slots: ctrl + H
+Draw Order Down: MINUS
+Draw Order Down (5): shift + MINUS
+Draw Order Up: PLUS, EQUALS
+Draw Order Up (5): shift + PLUS, shift + EQUALS
+
+[Tree]
+Replace: F4
+Parent: ctrl + shift + UP
+Child: ctrl + shift + DOWN
+Previous Sibling: ctrl + shift + LEFT
+Next Sibling: ctrl + shift + RIGHT
+Expand/Collapse: ctrl + shift + ENTER
+Parent Bone: ctrl + UP
+Child Bone: ctrl + DOWN
+Previous Sibling Bone: ctrl + LEFT
+Next Sibling Bone: ctrl + RIGHT
+Tree Up: alt + UP
+Tree Down: alt + DOWN
+Collapse: alt + LEFT
+Expand: alt + RIGHT
+Search: ENTER
+Search - Next: F3
+Search - Previous: shift + F3
+Search - Select All: ctrl + ENTER
+Search - Clear:
+Tree Filter:
+
+[Menu]
+Main Menu: alt + F
+New Project: ctrl + shift + N
+Open Project: ctrl + O
+Open Project (Browse): ctrl + shift + O
+Save Project: ctrl + S
+Save Project As: ctrl + shift + S
+New Skeleton: ctrl + N
+Import Project:
+Import Data:
+Export: ctrl + E
+Repeat Last Export: ctrl + shift + E
+Texture Packer: ctrl + P
+Repeat Last Texture Packer: ctrl + shift + P
+Texture Unpacker:
+Settings: F12, ctrl + COMMA
+
+[General]
+Next Skin: PERIOD
+Previous Skin: COMMA
+
+[Setup Mode]
+Set Parent: P
+
+[New]
+New Bone:
+New Slot:
+New Skin Placeholder:
+New Bounding Box:
+New Path:
+New Clipping:
+New Animation:
+New Event:
+New Skin:
+New IK Constraint:
+New Transform Constraint:
+New Path Constraint:
+New Folder:
+
+[Attachments]
+Color: M
+Mesh - Freeze:
+Mesh - Reset:
+Mesh - Edit Mesh:
+Edit Mesh - Modify:
+Edit Mesh - Create:
+Edit Mesh - Delete:
+Edit Mesh - New:
+Edit Mesh - Reset:
+Edit Mesh - Generate:
+Edit Mesh - Trace:
+Edit Mesh - Triangles:
+Edit Mesh - Dim:
+Edit Mesh - Isolate:
+Edit Mesh - Deformed: shift + TAB
+
+[Animate Mode]
+Next Animation: Y
+Previous Animation: T
+Auto Key: ctrl + shift + A
+Lock Dopesheet:
+Refresh Dopesheet:
+Select Dopesheet Bones:
+Dopesheet Filter:
+Key Shift:
+Adjust Keys:
+Offset Keys:
+Current:
+Set Loop Start: LEFT_BRACKET
+Set Loop End: RIGHT_BRACKET
+Ghosting: I
+
+[Keying]
+Key Edited: K
+Key Active: L
+Key Selected: ctrl + L
+Key Dopesheet: ctrl + shift + L
+Key Translation:
+Key Rotation:
+Key Scale:
+Key Shear:
+Key Color:
+Key Attachment:
+
+[Playback]
+Play Forward: D
+Play Backward: A
+Stop:
+Repeat: ctrl + R
+Stepped:
+First Key: Q
+Last Key: E
+Next Key: 'W'
+Previous Key: 'S'
+Next Frame: 'R'
+Next Frame (10): shift + 'R'
+Previous Frame: 'F'
+Previous Frame (10): shift + 'F'
+Loop Start: ctrl + LEFT_BRACKET
+Loop End: ctrl + RIGHT_BRACKET
+Speed - Slower: ctrl + MINUS
+Speed - Faster: ctrl + EQUALS
+Speed - 100%: ctrl + BACKSPACE

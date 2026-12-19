@@ -1,0 +1,1 @@
+# Allowed launcher/runtime stderr warnings: <tag> <regex> (currently empty; FFM memory backend emits no Unsafe warnings).

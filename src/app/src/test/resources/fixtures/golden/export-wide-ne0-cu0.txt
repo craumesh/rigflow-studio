@@ -1,0 +1,24 @@
+== json error
+none
+== json warnings
+Skin has no attachments: [empty-skin]
+Attachment has "export" unchecked but is keyed: [region: off-region, slot: multi_slot]
+== json model after the export
+bones: root#0<- hip#1<root skin_bone#2<hip follower#3<root tail1#4<hip tail2#5<tail1 ik_target#6<root spine#7<hip arm_upper#8<spine arm_lower#9<arm_upper 손목#10<arm_lower
+ik: a-one-bone-ik arm-ik
+transform: a-follow-2 follow
+path: a-tail-path-2 tail-path
+draw order walk @12.0: body_slot+2
+draw order walk @21.0:
+== rfb error
+none
+== rfb warnings
+Skin has no attachments: [empty-skin]
+Attachment has "export" unchecked but is keyed: [region: off-region, slot: multi_slot]
+== rfb model after the export
+bones: root#0<- hip#1<root skin_bone#2<hip follower#3<root tail1#4<hip tail2#5<tail1 ik_target#6<root spine#7<hip arm_upper#8<spine arm_lower#9<arm_upper 손목#10<arm_lower
+ik: a-one-bone-ik arm-ik
+transform: a-follow-2 follow
+path: a-tail-path-2 tail-path
+draw order walk @12.0: body_slot+2
+draw order walk @21.0:

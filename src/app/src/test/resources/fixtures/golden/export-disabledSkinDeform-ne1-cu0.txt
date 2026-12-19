@@ -1,0 +1,6 @@
+== json error
+java.lang.RuntimeException: Skin not found in skeleton: alt
+target kept: true
+== rfb error
+java.lang.RuntimeException: Skin not found in skeleton: alt
+target kept: true

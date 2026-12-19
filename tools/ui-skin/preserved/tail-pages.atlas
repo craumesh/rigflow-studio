@@ -1,0 +1,291 @@
+skin2.png
+size: 1951, 253
+filter: Linear, Linear
+editor/bone-150
+  bounds: 1, 5, 154, 21
+editor/bone-300
+  bounds: 1, 69, 320, 39
+editor/bone-600
+  bounds: 1, 182, 609, 70
+editor/bone-T-large
+  bounds: 615, 17, 67, 67
+editor/bone-T-small
+  bounds: 753, 10, 35, 35
+editor/bone-arrowDown-large
+  bounds: 684, 17, 67, 67
+editor/bone-arrowDown-small
+  bounds: 790, 10, 35, 35
+editor/bone-arrowLeft-large
+  bounds: 734, 185, 67, 67
+editor/bone-arrowLeft-small
+  bounds: 827, 10, 35, 35
+editor/bone-arrowLeftRight-large
+  bounds: 734, 116, 67, 67
+editor/bone-arrowLeftRight-small
+  bounds: 864, 10, 35, 35
+editor/bone-arrowRight-large
+  bounds: 753, 47, 67, 67
+editor/bone-arrowRight-small
+  bounds: 901, 10, 35, 35
+editor/bone-arrowUp-large
+  bounds: 803, 185, 67, 67
+editor/bone-arrowUp-small
+  bounds: 938, 10, 35, 35
+editor/bone-arrowUpDown-large
+  bounds: 803, 116, 67, 67
+editor/bone-arrowUpDown-small
+  bounds: 975, 10, 35, 35
+editor/bone-arrows-large
+  bounds: 822, 47, 67, 67
+editor/bone-arrows-small
+  bounds: 1012, 10, 35, 35
+editor/bone-arrowsB-large
+  bounds: 872, 185, 67, 67
+editor/bone-arrowsB-small
+  bounds: 1049, 10, 35, 35
+editor/bone-asterisk-large
+  bounds: 872, 116, 67, 67
+editor/bone-asterisk-small
+  bounds: 1086, 10, 35, 35
+editor/bone-chevron-large
+  bounds: 891, 47, 67, 67
+editor/bone-chevron-small
+  bounds: 1123, 10, 35, 35
+editor/bone-circle-large
+  bounds: 941, 185, 67, 67
+editor/bone-circle-small
+  bounds: 1160, 10, 35, 35
+editor/bone-diamond-large
+  bounds: 941, 116, 67, 67
+editor/bone-diamond-small
+  bounds: 1197, 10, 35, 35
+editor/bone-diamondB-large
+  bounds: 960, 47, 67, 67
+editor/bone-diamondB-small
+  bounds: 1234, 10, 35, 35
+editor/bone-eye-large
+  bounds: 1010, 185, 67, 67
+editor/bone-eye-small
+  bounds: 1271, 10, 35, 35
+editor/bone-fire-large
+  bounds: 1010, 116, 67, 67
+editor/bone-fire-small
+  bounds: 1308, 10, 35, 35
+editor/bone-foot-large
+  bounds: 1029, 47, 67, 67
+editor/bone-footLeft-large
+  bounds: 1029, 47, 67, 67
+editor/bone-foot-small
+  bounds: 1345, 10, 35, 35
+editor/bone-footLeft-small
+  bounds: 1345, 10, 35, 35
+editor/bone-footRight-large
+  bounds: 1079, 185, 67, 67
+editor/bone-footRight-small
+  bounds: 1382, 10, 35, 35
+editor/bone-gear-large
+  bounds: 1079, 116, 67, 67
+editor/bone-gear-small
+  bounds: 1419, 10, 35, 35
+editor/bone-gun-large
+  bounds: 1098, 47, 67, 67
+editor/bone-gun-small
+  bounds: 1456, 10, 35, 35
+editor/bone-handLeft-large
+  bounds: 1148, 185, 67, 67
+editor/bone-handLeft-small
+  bounds: 1493, 10, 35, 35
+editor/bone-handRight-large
+  bounds: 1148, 116, 67, 67
+editor/bone-handRight-small
+  bounds: 1530, 10, 35, 35
+editor/bone-ik-large
+  bounds: 1167, 47, 67, 67
+editor/bone-ik-small
+  bounds: 1567, 10, 35, 35
+editor/bone-mouth-large
+  bounds: 1217, 185, 67, 67
+editor/bone-mouth-small
+  bounds: 1604, 10, 35, 35
+editor/bone-muzzleFlash-large
+  bounds: 1217, 116, 67, 67
+editor/bone-muzzleFlash-small
+  bounds: 1716, 95, 35, 35
+editor/bone-outline-150
+  bounds: 157, 5, 154, 21
+editor/bone-outline-300
+  bounds: 1, 28, 320, 39
+editor/bone-outline-600
+  bounds: 1, 110, 609, 70
+editor/bone-particles-large
+  bounds: 1650, 34, 64, 80
+editor/bone-particles-small
+  bounds: 1827, 64, 32, 40
+editor/bone-romanI-large
+  bounds: 1236, 47, 67, 67
+editor/bone-romanI-small
+  bounds: 1716, 58, 35, 35
+editor/bone-romanII-large
+  bounds: 1286, 185, 67, 67
+editor/bone-romanII-small
+  bounds: 1716, 21, 35, 35
+editor/bone-romanIII-large
+  bounds: 1286, 116, 67, 67
+editor/bone-romanIII-small
+  bounds: 1753, 95, 35, 35
+editor/bone-romanIV-large
+  bounds: 1305, 47, 67, 67
+editor/bone-romanIV-small
+  bounds: 1758, 153, 35, 35
+editor/bone-romanIX-large
+  bounds: 1355, 185, 67, 67
+editor/bone-romanIX-small
+  bounds: 1764, 217, 35, 35
+editor/bone-romanV-large
+  bounds: 1355, 116, 67, 67
+editor/bone-romanV-small
+  bounds: 1753, 58, 35, 35
+editor/bone-romanVI-large
+  bounds: 1374, 47, 67, 67
+editor/bone-romanVI-small
+  bounds: 1753, 21, 35, 35
+editor/bone-romanVII-large
+  bounds: 528, 41, 85, 67
+editor/bone-romanVII-small
+  bounds: 323, 4, 44, 35
+editor/bone-romanVIII-large
+  bounds: 323, 41, 105, 67
+editor/bone-romanVIII-small
+  bounds: 528, 4, 54, 35
+editor/bone-romanX-large
+  bounds: 1424, 185, 67, 67
+editor/bone-romanX-small
+  bounds: 1790, 116, 35, 35
+editor/bone-rotate-large
+  bounds: 1424, 116, 67, 67
+editor/bone-rotate-small
+  bounds: 1795, 180, 35, 35
+editor/bone-shield-large
+  bounds: 1443, 47, 67, 67
+editor/bone-shield-small
+  bounds: 1801, 217, 35, 35
+editor/bone-speechBubble-large
+  bounds: 1493, 185, 67, 67
+editor/bone-speechBubble-small
+  bounds: 1790, 79, 35, 35
+editor/bone-spiral-large
+  bounds: 612, 132, 120, 120
+editor/bone-spiral-small
+  bounds: 1493, 116, 67, 67
+editor/bone-square-large
+  bounds: 1512, 47, 67, 67
+editor/bone-square-small
+  bounds: 1790, 42, 35, 35
+editor/bone-star-large
+  bounds: 1562, 185, 67, 67
+editor/bone-star-small
+  bounds: 1790, 5, 35, 35
+editor/bone-straightLine-large
+  bounds: 1562, 116, 67, 67
+editor/bone-straightLine-small
+  bounds: 1827, 143, 35, 35
+editor/bone-sword-large
+  bounds: 615, 86, 80, 44
+editor/bone-sword-small
+  bounds: 697, 91, 41, 23
+editor/bone-triangle-large
+  bounds: 1581, 47, 67, 67
+editor/bone-triangle-small
+  bounds: 1832, 180, 35, 35
+editor/bone-warning-large
+  bounds: 1631, 185, 67, 67
+editor/bone-warning-small
+  bounds: 1838, 217, 35, 35
+editor/line
+  bounds: 1822, 157, 3, 21
+  split: 0, 0, 9, 9
+editor/line-arrow
+  bounds: 1861, 64, 20, 15
+editor/null-10
+  bounds: 427, 6, 1, 14
+editor/null-100
+  bounds: 1928, 51, 10, 127
+editor/null-160
+  bounds: 1892, 27, 16, 202
+editor/null-30
+  bounds: 1887, 116, 3, 38
+editor/null-short-10
+  bounds: 1883, 64, 1, 12
+editor/null-short-100
+  bounds: 1940, 60, 10, 118
+editor/null-short-160
+  bounds: 1910, 60, 16, 192
+editor/null-short-30
+  bounds: 1887, 78, 3, 36
+editor/pathConstraint
+  bounds: 369, 6, 39, 33
+editor/pie-large
+  bounds: 1764, 190, 25, 25
+editor/pie-large-selected
+  bounds: 1641, 1, 31, 31
+editor/pie-linked-large
+  bounds: 584, 10, 29, 29
+editor/pie-linked-small
+  bounds: 1827, 8, 23, 23
+editor/pie-small
+  bounds: 410, 22, 17, 17
+editor/pie-small-selected
+  bounds: 1861, 81, 23, 23
+editor/point-large
+  bounds: 1631, 116, 67, 67
+editor/point-small
+  bounds: 1827, 106, 35, 35
+editor/rim-15
+  bounds: 410, 5, 15, 15
+editor/rim-25
+  bounds: 1795, 153, 25, 25
+editor/rim-50
+  bounds: 1700, 132, 56, 56
+editor/tool-length
+  bounds: 1887, 1, 14, 24
+editor/tool-origin
+  bounds: 1869, 194, 21, 21
+editor/tool-originOver
+  bounds: 1875, 231, 21, 21
+editor/tool-pose
+  bounds: 1864, 156, 22, 22
+editor/tool-rotate
+  bounds: 1700, 190, 62, 62
+editor/tool-scale
+  bounds: 1858, 7, 27, 55
+  split: 0, 27, 4, 43
+editor/tool-shear-circle
+  bounds: 430, 12, 96, 96
+editor/tool-shear-line
+  bounds: 1910, 10, 16, 48
+editor/tool-shear-line-shadow
+  bounds: 1928, 180, 16, 72
+editor/tool-translate
+  bounds: 1864, 108, 20, 46
+editor/vertex-linked
+  bounds: 740, 103, 11, 11
+editor/vertex-linked-selected
+  bounds: 1700, 116, 14, 14
+editor/vertex-round
+  bounds: 1641, 38, 7, 7
+editor/vertex-round-selected
+  bounds: 1898, 242, 10, 10
+editor/vertex-square
+  bounds: 313, 18, 8, 8
+editor/vertex-square-selected
+  bounds: 740, 91, 10, 10
+editor/vertex-triangle
+  bounds: 1674, 3, 29, 29
+editor/vertex-triangle-selected
+  bounds: 1827, 33, 29, 29
+
+skin3.png
+size: 63, 21
+repeat: x
+line/line-dashed
+  bounds: 0, 0, 63, 21

@@ -1,0 +1,2054 @@
+
+skin.png
+size: 2048, 636
+bg-badge
+  bounds: 97, 567, 16, 16
+  split: 7, 7, 7, 7
+  pad: 1, 1, 1, 1
+bg-card
+  bounds: 1808, 319, 24, 24
+  split: 10, 10, 10, 10
+  pad: 1, 1, 1, 1
+bg-card-down
+  bounds: 1834, 319, 24, 24
+  split: 10, 10, 10, 10
+  pad: 1, 1, 1, 1
+bg-card-hover
+  bounds: 1860, 319, 24, 24
+  split: 10, 10, 10, 10
+  pad: 1, 1, 1, 1
+bg-dark-border
+  bounds: 763, 521, 21, 21
+  split: 5, 4, 5, 5
+  pad: -1, -1, 0, 2
+bg-dialog
+  bounds: 385, 319, 55, 103
+  split: 27, 27, 42, 60
+  pad: 14, 13, 41, 14
+bg-dialog-blue
+  bounds: 1115, 319, 26, 28
+  split: 4, 21, 0, 28
+  pad: -1, -1, 0, 1
+bg-dialog-gray
+  bounds: 1143, 319, 26, 28
+  split: 4, 21, 0, 28
+  pad: -1, -1, 0, 1
+bg-dialogRight
+  bounds: 773, 319, 20, 37
+  split: 1, 18, 17, 19
+  pad: 0, 13, 12, 14
+bg-dim
+  bounds: 595, 319, 15, 48
+  split: 6, 6, 39, 6
+bg-divider
+  bounds: 1342, 621, 3, 1
+  split: 0, 0, 0, 0
+bg-drag
+  bounds: 1356, 603, 15, 15
+  split: 4, 4, 4, 4
+bg-editor
+  bounds: 578, 319, 15, 49
+  split: 6, 6, 40, 6
+  pad: 2, 2, 0, 2
+bg-graph
+  bounds: 693, 621, 9, 9
+  split: 4, 4, 4, 4
+  pad: 1, 1, 1, 1
+bg-group
+  bounds: 1373, 603, 15, 15
+  split: 4, 4, 4, 4
+  pad: -1, -1, 1, 1
+bg-group-bottom
+  bounds: 1390, 603, 15, 15
+  split: 4, 4, 4, 4
+  pad: -1, -1, 1, 1
+bg-group-top
+  bounds: 1407, 603, 15, 15
+  split: 4, 4, 4, 4
+  pad: -1, -1, 1, 1
+bg-group-white
+  bounds: 1424, 603, 15, 15
+  split: 4, 4, 4, 4
+  pad: -1, -1, 1, 1
+bg-header
+  bounds: 217, 621, 12, 12
+  split: 2, 2, 2, 3
+  pad: 0, 0, 0, 0
+bg-highlight
+  bounds: 439, 621, 11, 11
+  split: 5, 5, 5, 5
+bg-hud
+  bounds: 1683, 319, 26, 26
+  split: 10, 10, 10, 10
+  pad: 4, 4, 4, 4
+bg-inspector
+  bounds: 231, 621, 12, 12
+  split: 2, 2, 3, 2
+  pad: 0, 0, 1, 0
+bg-labelLeft
+  bounds: 1441, 603, 15, 15
+  split: 5, 5, 3, 5
+bg-mainMenu
+  bounds: 328, 521, 22, 22
+  split: 7, 7, 7, 7
+  pad: 6, 6, 6, 6
+bg-mainToolbar
+  bounds: 1458, 603, 15, 15
+  split: 4, 4, 4, 4
+  pad: -1, -1, 1, 1
+bg-nav-active
+  bounds: 590, 546, 18, 18
+  split: 7, 5, 5, 5
+  pad: 8, 6, 2, 2
+bg-noButtons
+  bounds: 463, 319, 55, 69
+  split: 27, 27, 42, 26
+  pad: 18, 17, 46, 18
+bg-options
+  bounds: 452, 621, 11, 11
+  split: 5, 5, 5, 5
+  pad: -1, -1, 5, 3
+bg-pane
+  bounds: 879, 621, 7, 7
+  split: 1, 1, 1, 1
+bg-paneContent
+  bounds: 704, 621, 9, 9
+  split: 1, 1, 2, 1
+  pad: 0, 0, 1, 0
+bg-paneDrop
+  bounds: 848, 319, 30, 30
+  split: 13, 13, 13, 13
+bg-paneInner
+  bounds: 715, 621, 9, 9
+  split: 2, 2, 2, 2
+bg-paneInnerLeft
+  bounds: 867, 621, 10, 7
+  split: 4, 5, 3, 3
+bg-panel
+  bounds: 1693, 603, 14, 14
+  split: 5, 5, 5, 5
+  pad: 0, 0, 0, 0
+bg-panel-dark
+  bounds: 786, 521, 21, 21
+  split: 6, 6, 6, 6
+  pad: 6, 6, 0, 2
+bg-panel-right
+  bounds: 1709, 603, 14, 14
+  split: 4, 5, 5, 5
+  pad: 0, 0, 0, 0
+bg-panel-white
+  bounds: 1725, 603, 14, 14
+  split: 5, 5, 5, 5
+  pad: 0, 0, 0, 0
+bg-pill-animate
+  bounds: 115, 567, 16, 16
+  split: 6, 6, 6, 6
+  pad: 0, 0, 0, 0
+bg-pill-setup
+  bounds: 133, 567, 16, 16
+  split: 6, 6, 6, 6
+  pad: 0, 0, 0, 0
+bg-pill-track
+  bounds: 610, 546, 18, 18
+  split: 8, 8, 8, 8
+  pad: 2, 2, 2, 2
+bg-round
+  bounds: 667, 621, 11, 9
+  split: 4, 4, 4, 4
+bg-separatorFilled
+  bounds: 1357, 621, 1, 1
+  split: 0, 0, 0, 0
+bg-separatorHoriz
+  bounds: 1347, 621, 3, 1
+  split: 0, 0, 0, 0
+bg-separatorHoriz-light
+  bounds: 1352, 621, 3, 1
+  split: 0, 0, 0, 0
+bg-separatorVert
+  bounds: 1214, 621, 1, 3
+  split: 0, 0, 0, 0
+bg-separatorVert-light
+  bounds: 1217, 621, 1, 3
+  split: 0, 0, 0, 0
+bg-showKey
+  bounds: 1475, 603, 15, 15
+  split: 4, 4, 4, 4
+  pad: -1, -1, 1, 1
+bg-statusbar
+  bounds: 245, 621, 12, 12
+  split: 2, 2, 3, 2
+  pad: 0, 0, 0, 0
+bg-tab
+  bounds: 713, 521, 23, 21
+  split: 5, 5, 5, 0
+  pad: 6, 6, 5, 3
+bg-toolrail
+  bounds: 259, 621, 12, 12
+  split: 2, 3, 2, 2
+  pad: 0, 0, 0, 0
+bg-toolrail-right
+  bounds: 273, 621, 12, 12
+  split: 3, 2, 2, 2
+  pad: 0, 0, 0, 0
+bg-tooltip
+  bounds: 680, 621, 11, 9
+  split: 4, 4, 3, 3
+bg-tooltipArrowLeft
+  bounds: 1886, 319, 24, 24
+  split: 13, 6, 0, 24
+  pad: 15, 9, 6, 5
+bg-tooltipArrowRight
+  bounds: 1912, 319, 24, 24
+  split: 6, 13, 0, 24
+  pad: 9, 15, 6, 5
+bg-treeHighlight
+  bounds: 1741, 603, 14, 14
+  split: 5, 5, 5, 5
+  pad: 0, 0, 0, 0
+bg-treeSearchHighlight
+  bounds: 1757, 603, 14, 14
+  split: 5, 5, 5, 5
+  pad: 0, 0, 0, 0
+bg-version
+  bounds: 1959, 546, 20, 16
+  split: 7, 10, 5, 8
+bg-welcome-icon
+  bounds: 1938, 319, 24, 24
+  split: 8, 8, 8, 8
+  pad: 0, 0, 0, 0
+bg-white
+  bounds: 1492, 603, 15, 15
+  split: 4, 4, 4, 4
+  pad: -1, -1, 1, 1
+blank
+  bounds: 1360, 621, 1, 1
+  offsets: 2, 0, 3, 3
+bone-T
+  bounds: 1622, 603, 16, 14
+  offsets: 0, 1, 16, 16
+bone-arrowDown
+  bounds: 151, 567, 16, 16
+bone-arrowLeft
+  bounds: 169, 567, 16, 16
+bone-arrowLeftRight
+  bounds: 181, 621, 16, 12
+  offsets: 0, 2, 16, 16
+bone-arrowRight
+  bounds: 187, 567, 16, 16
+bone-arrowUp
+  bounds: 205, 567, 16, 16
+bone-arrowUpDown
+  bounds: 1079, 603, 12, 16
+  offsets: 2, 0, 16, 16
+bone-arrows
+  bounds: 223, 567, 16, 16
+bone-arrowsB
+  bounds: 241, 567, 16, 16
+bone-asterisk
+  bounds: 259, 567, 16, 16
+bone-chevron
+  bounds: 277, 567, 16, 16
+bone-circle
+  bounds: 295, 567, 16, 16
+bone-diamond
+  bounds: 313, 567, 16, 16
+bone-diamondB
+  bounds: 1320, 603, 16, 15
+  offsets: 0, 0, 16, 16
+bone-eye
+  bounds: 199, 621, 16, 12
+  offsets: 0, 2, 16, 16
+bone-fire
+  bounds: 941, 603, 14, 16
+  offsets: 1, 0, 16, 16
+bone-foot
+  bounds: 1093, 603, 12, 16
+  offsets: 1, 0, 16, 16
+bone-footLeft
+  bounds: 1107, 603, 12, 16
+  offsets: 1, 0, 16, 16
+bone-footRight
+  bounds: 1121, 603, 12, 16
+  offsets: 2, 0, 16, 16
+bone-gear
+  bounds: 331, 567, 16, 16
+bone-gun
+  bounds: 1986, 603, 16, 13
+  offsets: 0, 1, 16, 16
+bone-handLeft
+  bounds: 957, 603, 14, 16
+  offsets: 1, 0, 16, 16
+bone-handRight
+  bounds: 380, 603, 15, 16
+  offsets: 0, 0, 16, 16
+bone-ik
+  bounds: 349, 567, 16, 16
+bone-mouth
+  bounds: 537, 621, 16, 10
+  offsets: 0, 3, 16, 16
+bone-muzzleFlash
+  bounds: 2004, 603, 16, 13
+  offsets: 0, 1, 16, 16
+bone-particles
+  bounds: 397, 603, 15, 16
+  offsets: 0, 0, 16, 16
+bone-romanI
+  bounds: 1185, 603, 7, 16
+  offsets: 4, 0, 16, 16
+bone-romanII
+  bounds: 1174, 603, 9, 16
+  offsets: 3, 0, 16, 16
+bone-romanIII
+  bounds: 1135, 603, 11, 16
+  offsets: 2, 0, 16, 16
+bone-romanIV
+  bounds: 989, 603, 13, 16
+  offsets: 2, 0, 16, 16
+bone-romanIX
+  bounds: 1004, 603, 13, 16
+  offsets: 1, 0, 16, 16
+bone-romanV
+  bounds: 1148, 603, 11, 16
+  offsets: 2, 0, 16, 16
+bone-romanVI
+  bounds: 1019, 603, 13, 16
+  offsets: 1, 0, 16, 16
+bone-romanVII
+  bounds: 414, 603, 15, 16
+  offsets: 0, 0, 16, 16
+bone-romanVIII
+  bounds: 367, 567, 16, 16
+bone-romanX
+  bounds: 1161, 603, 11, 16
+  offsets: 2, 0, 16, 16
+bone-rotate
+  bounds: 385, 567, 16, 16
+bone-shield
+  bounds: 973, 603, 14, 16
+  offsets: 1, 0, 16, 16
+bone-speechBubble
+  bounds: 1338, 603, 16, 15
+  offsets: 0, 0, 16, 16
+bone-spiral
+  bounds: 403, 567, 16, 16
+bone-square
+  bounds: 421, 567, 16, 16
+bone-star
+  bounds: 439, 567, 16, 16
+bone-straightLine
+  bounds: 915, 621, 16, 6
+  offsets: 0, 5, 16, 16
+bone-sword
+  bounds: 457, 567, 16, 16
+bone-triangle
+  bounds: 2022, 603, 16, 13
+  offsets: 0, 2, 16, 16
+bone-warning
+  bounds: 475, 567, 16, 16
+button-animate
+  bounds: 694, 319, 38, 38
+button-autokey-checked
+  bounds: 811, 546, 17, 17
+  split: 5, 5, 5, 5
+  pad: 5, 5, 0, 2
+button-blank
+  bounds: 830, 546, 17, 17
+  split: 0, 0, 0, 0
+  pad: 5, 5, 0, 2
+button-center-disabled
+  bounds: 849, 546, 17, 17
+  split: 5, 9, 5, 5
+  pad: 5, 5, 0, 2
+button-center-down
+  bounds: 868, 546, 17, 17
+  split: 5, 9, 5, 5
+  pad: 5, 5, 0, 2
+button-center-over
+  bounds: 887, 546, 17, 17
+  split: 5, 9, 5, 5
+  pad: 5, 5, 0, 2
+button-center-up
+  bounds: 906, 546, 17, 17
+  split: 5, 9, 5, 5
+  pad: 5, 5, 0, 2
+button-close-down
+  bounds: 1251, 319, 40, 26
+button-close-over
+  bounds: 1293, 319, 40, 26
+button-close-up
+  bounds: 1335, 319, 40, 26
+button-danger-down
+  bounds: 925, 546, 17, 17
+  split: 6, 6, 6, 6
+  pad: 6, 6, 1, 2
+button-danger-over
+  bounds: 944, 546, 17, 17
+  split: 6, 6, 6, 6
+  pad: 6, 6, 1, 2
+button-danger-up
+  bounds: 963, 546, 17, 17
+  split: 6, 6, 6, 6
+  pad: 6, 6, 1, 2
+button-default-blank
+  bounds: 982, 546, 17, 17
+  split: 5, 5, 5, 5
+  pad: 5, 5, 0, 2
+button-default-checked
+  bounds: 1001, 546, 17, 17
+  split: 5, 5, 5, 5
+  pad: 5, 5, 0, 2
+button-default-disabled
+  bounds: 1020, 546, 17, 17
+  split: 5, 5, 5, 5
+  pad: 5, 5, 0, 2
+button-default-down
+  bounds: 1039, 546, 17, 17
+  split: 5, 5, 5, 5
+  pad: 5, 5, 0, 2
+button-default-flash
+  bounds: 1058, 546, 17, 17
+  split: 5, 5, 5, 5
+  pad: 5, 5, 0, 2
+button-default-over
+  bounds: 1077, 546, 17, 17
+  split: 5, 5, 5, 5
+  pad: 5, 5, 0, 2
+button-default-up
+  bounds: 1096, 546, 17, 17
+  split: 5, 5, 5, 5
+  pad: 5, 5, 0, 2
+button-dot-checked
+  bounds: 555, 621, 10, 10
+  offsets: 8, 3, 25, 16
+button-dot-disabled
+  bounds: 1676, 603, 15, 14
+  offsets: 6, 0, 25, 16
+button-dot-over
+  bounds: 567, 621, 10, 10
+  offsets: 8, 3, 25, 16
+button-dot-up
+  bounds: 579, 621, 10, 10
+  offsets: 8, 3, 25, 16
+button-eye
+  bounds: 36, 621, 13, 13
+  offsets: 7, 1, 25, 16
+button-full-down
+  bounds: 1377, 319, 32, 26
+button-full-over
+  bounds: 1411, 319, 32, 26
+button-full-up
+  bounds: 1445, 319, 32, 26
+button-ghost-checked
+  bounds: 1115, 546, 17, 17
+  split: 5, 5, 5, 5
+  pad: 5, 5, 0, 2
+button-ghost-down
+  bounds: 1134, 546, 17, 17
+  split: 5, 5, 5, 5
+  pad: 5, 5, 0, 2
+button-ghost-over
+  bounds: 1153, 546, 17, 17
+  split: 5, 5, 5, 5
+  pad: 5, 5, 0, 2
+button-ghost-up
+  bounds: 1172, 546, 17, 17
+  split: 5, 5, 5, 5
+  pad: 5, 5, 0, 2
+button-glow
+  bounds: 809, 521, 21, 21
+  split: 10, 9, 10, 9
+  pad: 8, 7, 8, 7
+button-key
+  bounds: 1509, 603, 15, 15
+  offsets: 6, 1, 25, 16
+button-key-disabled
+  bounds: 1191, 546, 17, 17
+  split: 10, 5, 4, 4
+  pad: 1, 1, 0, 0
+button-keyEdit-down
+  bounds: 1210, 546, 17, 17
+  split: 10, 5, 4, 4
+  pad: 1, 1, 0, 0
+button-keyEdit-over
+  bounds: 1229, 546, 17, 17
+  split: 10, 5, 4, 4
+  pad: 1, 1, 0, 0
+button-keyEdit-up
+  bounds: 1248, 546, 17, 17
+  split: 10, 5, 4, 4
+  pad: 1, 1, 0, 0
+button-keyLeft-disabled
+  bounds: 1267, 546, 17, 17
+  split: 10, 5, 4, 4
+  pad: 1, 1, 0, 0
+button-keyLeftEdit-down
+  bounds: 1286, 546, 17, 17
+  split: 10, 5, 4, 4
+  pad: 1, 1, 0, 0
+button-keyLeftEdit-over
+  bounds: 1305, 546, 17, 17
+  split: 10, 5, 4, 4
+  pad: 1, 1, 0, 0
+button-keyLeftEdit-up
+  bounds: 1324, 546, 17, 17
+  split: 10, 5, 4, 4
+  pad: 1, 1, 0, 0
+button-keyLeftNone-down
+  bounds: 1343, 546, 17, 17
+  split: 10, 5, 4, 4
+  pad: 1, 1, 0, 0
+button-keyLeftNone-over
+  bounds: 1362, 546, 17, 17
+  split: 10, 5, 4, 4
+  pad: 1, 1, 0, 0
+button-keyLeftNone-up
+  bounds: 1381, 546, 17, 17
+  split: 10, 5, 4, 4
+  pad: 1, 1, 0, 0
+button-keyLeftSet-down
+  bounds: 1400, 546, 17, 17
+  split: 10, 5, 4, 4
+  pad: 1, 1, 0, 0
+button-keyLeftSet-over
+  bounds: 1419, 546, 17, 17
+  split: 10, 5, 4, 4
+  pad: 1, 1, 0, 0
+button-keyLeftSet-up
+  bounds: 1438, 546, 17, 17
+  split: 10, 5, 4, 4
+  pad: 1, 1, 0, 0
+button-keyNone-down
+  bounds: 1457, 546, 17, 17
+  split: 10, 5, 4, 4
+  pad: 1, 1, 0, 0
+button-keyNone-over
+  bounds: 1476, 546, 17, 17
+  split: 10, 5, 4, 4
+  pad: 1, 1, 0, 0
+button-keyNone-up
+  bounds: 1495, 546, 17, 17
+  split: 10, 5, 4, 4
+  pad: 1, 1, 0, 0
+button-keySet-down
+  bounds: 1514, 546, 17, 17
+  split: 10, 5, 4, 4
+  pad: 1, 1, 0, 0
+button-keySet-over
+  bounds: 1533, 546, 17, 17
+  split: 10, 5, 4, 4
+  pad: 1, 1, 0, 0
+button-keySet-up
+  bounds: 1552, 546, 17, 17
+  split: 10, 5, 4, 4
+  pad: 1, 1, 0, 0
+button-left-checked
+  bounds: 1571, 546, 17, 17
+  split: 5, 9, 5, 5
+  pad: 5, 5, 0, 2
+button-left-disabled
+  bounds: 1590, 546, 17, 17
+  split: 5, 9, 5, 5
+  pad: 5, 5, 0, 2
+button-left-down
+  bounds: 1609, 546, 17, 17
+  split: 5, 9, 5, 5
+  pad: 5, 5, 0, 2
+button-left-over
+  bounds: 1628, 546, 17, 17
+  split: 5, 9, 5, 5
+  pad: 5, 5, 0, 2
+button-left-up
+  bounds: 1647, 546, 17, 17
+  split: 5, 9, 5, 5
+  pad: 5, 5, 0, 2
+button-maximize-down
+  bounds: 1479, 319, 32, 26
+button-maximize-over
+  bounds: 1513, 319, 32, 26
+button-maximize-up
+  bounds: 1547, 319, 32, 26
+button-minimize-down
+  bounds: 1581, 319, 32, 26
+button-minimize-over
+  bounds: 1615, 319, 32, 26
+button-minimize-up
+  bounds: 1649, 319, 32, 26
+button-paneMenu-down
+  bounds: 726, 621, 9, 9
+  offsets: 0, 2, 9, 11
+button-paneMenu-over
+  bounds: 737, 621, 9, 9
+  offsets: 0, 2, 9, 11
+button-paneMenu-up
+  bounds: 748, 621, 9, 9
+  offsets: 0, 2, 9, 11
+button-paneNewAnimation
+  bounds: 2, 621, 15, 13
+  offsets: 0, 2, 15, 15
+button-paneNewSkin
+  bounds: 1526, 603, 15, 15
+button-paneSettings
+  bounds: 19, 621, 15, 13
+  offsets: 0, 2, 15, 15
+button-primary-disabled
+  bounds: 1666, 546, 17, 17
+  split: 6, 6, 6, 6
+  pad: 6, 6, 1, 2
+button-primary-down
+  bounds: 1685, 546, 17, 17
+  split: 6, 6, 6, 6
+  pad: 6, 6, 1, 2
+button-primary-over
+  bounds: 1704, 546, 17, 17
+  split: 6, 6, 6, 6
+  pad: 6, 6, 1, 2
+button-primary-up
+  bounds: 1723, 546, 17, 17
+  split: 6, 6, 6, 6
+  pad: 6, 6, 1, 2
+button-rail-checked
+  bounds: 1742, 546, 17, 17
+  split: 5, 5, 5, 5
+  pad: 0, 0, 0, 0
+button-right-checked
+  bounds: 1761, 546, 17, 17
+  split: 9, 5, 5, 5
+  pad: 6, 5, 0, 2
+button-right-disabled
+  bounds: 1780, 546, 17, 17
+  split: 9, 5, 5, 5
+  pad: 6, 5, 0, 2
+button-right-down
+  bounds: 1799, 546, 17, 17
+  split: 9, 5, 5, 5
+  pad: 6, 5, 0, 2
+button-right-over
+  bounds: 1818, 546, 17, 17
+  split: 9, 5, 5, 5
+  pad: 6, 5, 0, 2
+button-right-up
+  bounds: 1837, 546, 17, 17
+  split: 9, 5, 5, 5
+  pad: 6, 5, 0, 2
+button-setup
+  bounds: 734, 319, 37, 38
+  offsets: 0, 0, 38, 38
+button-square-disabled
+  bounds: 1856, 546, 17, 17
+  split: 1, 3, 1, 1
+  pad: 6, 6, 0, 2
+button-square-down
+  bounds: 1875, 546, 17, 17
+  split: 1, 3, 1, 1
+  pad: 6, 6, 0, 2
+button-square-over
+  bounds: 1894, 546, 17, 17
+  split: 1, 3, 1, 1
+  pad: 6, 6, 0, 2
+button-square-up
+  bounds: 1913, 546, 17, 17
+  split: 1, 3, 1, 1
+  pad: 6, 6, 0, 2
+button-tab-up
+  bounds: 738, 521, 23, 21
+  split: 5, 5, 5, 6
+  pad: -1, -1, 4, 4
+button-tabRight-up
+  bounds: 1039, 521, 20, 21
+  split: 5, 1, 1, 5
+button-timelineFrame-down
+  bounds: 1873, 603, 21, 13
+button-timelineFrame-over
+  bounds: 1896, 603, 21, 13
+button-timelineFrame-up
+  bounds: 1919, 603, 21, 13
+checkbox-off
+  bounds: 493, 567, 16, 16
+  offsets: 0, 0, 19, 18
+checkbox-offDisabled
+  bounds: 511, 567, 16, 16
+  offsets: 0, 0, 19, 18
+checkbox-on
+  bounds: 529, 567, 16, 16
+  offsets: 0, 0, 19, 18
+checkbox-onDisabled
+  bounds: 547, 567, 16, 16
+  offsets: 0, 0, 19, 18
+checkboxLight-off
+  bounds: 565, 567, 16, 16
+  offsets: 0, 0, 19, 18
+checkboxLight-on
+  bounds: 583, 567, 16, 16
+  offsets: 0, 0, 19, 18
+colorchooser-squares
+  bounds: 795, 319, 32, 32
+colorchooser-x
+  bounds: 465, 621, 11, 11
+  offsets: 3, 3, 17, 17
+cursor-circle
+  bounds: 1543, 603, 15, 15
+  offsets: 2, 2, 19, 19
+cursor-createTool-draw
+  bounds: 1932, 546, 17, 17
+  offsets: 1, 0, 19, 19
+cursor-meshLoopSelect
+  bounds: 1399, 521, 19, 19
+cursor-minus
+  bounds: 852, 621, 13, 7
+  offsets: 3, 6, 19, 19
+cursor-pan
+  bounds: 624, 319, 44, 44
+cursor-pick
+  bounds: 346, 621, 29, 11
+cursor-pieWeight
+  bounds: 1090, 319, 13, 29
+  offsets: 1, 0, 15, 29
+cursor-plus
+  bounds: 51, 621, 13, 13
+  offsets: 3, 3, 19, 19
+cursor-translate
+  bounds: 1420, 521, 19, 19
+cursor-zoom
+  bounds: 670, 319, 10, 44
+  offsets: 17, 0, 44, 44
+dopesheet-fade
+  bounds: 1199, 621, 8, 3
+dopesheet-frameArrow
+  bounds: 933, 621, 11, 6
+dopesheet-key
+  bounds: 1008, 621, 5, 5
+  split: 1, 1, 1, 1
+dopesheet-keyLine
+  bounds: 759, 621, 9, 9
+  split: 3, 3, 0, 9
+dopesheet-keyLineDashed
+  bounds: 1220, 621, 120, 1
+dopesheet-keySmall
+  bounds: 1015, 621, 5, 5
+  split: 1, 1, 1, 1
+dopesheet-loopEndArrow
+  bounds: 976, 621, 6, 6
+dopesheet-loopStartArrow
+  bounds: 984, 621, 6, 6
+dopesheet-minus
+  bounds: 1041, 621, 8, 4
+  offsets: 0, 2, 8, 8
+dopesheet-noAttachment
+  bounds: 1022, 621, 5, 5
+dopesheet-noAttachment-selected
+  bounds: 1029, 621, 5, 5
+dopesheet-plus
+  bounds: 817, 621, 8, 8
+dopesheet-round
+  bounds: 66, 621, 13, 13
+  split: 6, 6, 6, 6
+dopesheet-timelineFade
+  bounds: 1143, 621, 15, 3
+dopesheet-timelineKey
+  bounds: 478, 621, 11, 11
+envelope
+  bounds: 1279, 603, 20, 15
+envelope-dot
+  bounds: 770, 621, 9, 9
+envelope-fold
+  bounds: 159, 621, 20, 12
+envelope-fold-inside
+  bounds: 627, 621, 20, 9
+envelope-unopened-foldLines
+  bounds: 649, 621, 16, 9
+font-noto-13
+  bounds: 1535, 2, 381, 246
+  offsets: 0, 778, 384, 1024
+font-noto-13-ja
+  bounds: 1194, 603, 41, 15
+  offsets: 0, 1009, 384, 1024
+font-noto-13-kr
+  bounds: 1237, 603, 40, 15
+  offsets: 0, 1009, 384, 1024
+font-noto-13-noshadow
+  bounds: 2, 319, 381, 200
+  offsets: 0, 824, 384, 1024
+font-noto-13-sc
+  bounds: 739, 546, 70, 17
+  offsets: 0, 1007, 384, 1024
+font-noto-13-tc
+  bounds: 666, 546, 71, 17
+  offsets: 0, 1007, 384, 1024
+font-noto-15
+  bounds: 769, 2, 381, 310
+  offsets: 0, 714, 384, 1024
+font-noto-15-noshadow
+  bounds: 1152, 2, 381, 258
+  offsets: 0, 766, 384, 1024
+font-noto-22
+  bounds: 2, 2, 765, 315
+  offsets: 0, 709, 768, 1024
+font-noto-22-mode
+  bounds: 2, 521, 216, 23
+  offsets: 0, 1001, 768, 1024
+graphHandle-arrowDown
+  bounds: 781, 621, 10, 8
+graphHandle-arrowUp
+  bounds: 793, 621, 10, 8
+graphHandle-disabled
+  bounds: 888, 621, 7, 7
+graphHandle-over
+  bounds: 897, 621, 7, 7
+graphHandle-up
+  bounds: 906, 621, 7, 7
+icon-addSlot
+  bounds: 601, 567, 16, 16
+icon-all
+  bounds: 1441, 521, 19, 19
+icon-animation
+  bounds: 431, 603, 15, 16
+icon-animationRoot
+  bounds: 619, 567, 16, 16
+icon-arrowDown
+  bounds: 946, 621, 8, 6
+icon-arrowLeft
+  bounds: 836, 621, 6, 8
+icon-arrowReplace
+  bounds: 805, 621, 10, 8
+icon-arrowRight
+  bounds: 844, 621, 6, 8
+icon-arrowRight-large
+  bounds: 81, 621, 12, 13
+icon-arrowUp
+  bounds: 956, 621, 8, 6
+icon-attachment
+  bounds: 637, 567, 16, 16
+icon-attachmentComp
+  bounds: 1462, 521, 19, 19
+icon-attachmentComp-disabled
+  bounds: 1483, 521, 19, 19
+icon-audio
+  bounds: 655, 567, 16, 16
+icon-audioMute
+  bounds: 673, 567, 16, 16
+icon-audioPath
+  bounds: 691, 567, 16, 16
+icon-audioRoot
+  bounds: 709, 567, 16, 16
+icon-audioUnused
+  bounds: 727, 567, 16, 16
+icon-auto
+  bounds: 745, 567, 16, 16
+icon-auto-disabled
+  bounds: 763, 567, 16, 16
+icon-autoKey
+  bounds: 1083, 521, 19, 21
+icon-autoKey-checked
+  bounds: 1104, 521, 19, 21
+icon-axisLocal
+  bounds: 1504, 521, 19, 19
+icon-axisParent
+  bounds: 1525, 521, 19, 19
+icon-axisWorld
+  bounds: 1546, 521, 19, 19
+icon-balance
+  bounds: 781, 567, 16, 16
+icon-bind
+  bounds: 1567, 521, 19, 19
+icon-bind-disabled
+  bounds: 1588, 521, 19, 19
+icon-blending
+  bounds: 1609, 521, 19, 19
+icon-bone
+  bounds: 799, 567, 16, 16
+icon-boneComp
+  bounds: 1630, 521, 19, 19
+icon-boneComp-disabled
+  bounds: 1651, 521, 19, 19
+icon-boneConstrained
+  bounds: 817, 567, 16, 16
+icon-boneDisabled
+  bounds: 1672, 521, 19, 19
+icon-boneIcon
+  bounds: 835, 567, 16, 16
+icon-boneLength
+  bounds: 853, 567, 16, 16
+icon-boundingBox
+  bounds: 448, 603, 15, 16
+icon-browse
+  bounds: 1693, 521, 19, 19
+icon-browse-disabled
+  bounds: 1714, 521, 19, 19
+icon-cancel
+  bounds: 871, 567, 16, 16
+icon-cancel-disabled
+  bounds: 889, 567, 16, 16
+icon-checkers
+  bounds: 907, 567, 16, 16
+icon-chevron-right
+  bounds: 542, 319, 34, 56
+icon-cleanUp
+  bounds: 925, 567, 16, 16
+icon-clear
+  bounds: 943, 567, 16, 16
+icon-clear-over
+  bounds: 961, 567, 16, 16
+icon-clipping
+  bounds: 979, 567, 16, 16
+icon-clock
+  bounds: 997, 567, 16, 16
+icon-collapse
+  bounds: 1015, 567, 16, 16
+icon-color
+  bounds: 1033, 567, 16, 16
+icon-constraintIK
+  bounds: 1051, 567, 16, 16
+icon-constraintIKTarget
+  bounds: 1069, 567, 16, 16
+icon-constraintPath
+  bounds: 1087, 567, 16, 16
+icon-constraintPathTarget
+  bounds: 1105, 567, 16, 16
+icon-constraintTarget
+  bounds: 1123, 567, 16, 16
+icon-constraintTransform
+  bounds: 1141, 567, 16, 16
+icon-constraintTransformTarget
+  bounds: 1159, 567, 16, 16
+icon-constraints
+  bounds: 1177, 567, 16, 16
+icon-copy
+  bounds: 1195, 567, 16, 16
+icon-copy-disabled
+  bounds: 1213, 567, 16, 16
+icon-credits
+  bounds: 1231, 567, 16, 16
+icon-currentToolFilter
+  bounds: 1735, 521, 19, 19
+icon-curveBezier
+  bounds: 1249, 567, 16, 16
+icon-curveBezier-disabled
+  bounds: 1267, 567, 16, 16
+icon-curveLinear
+  bounds: 1285, 567, 16, 16
+icon-curveLinear-disabled
+  bounds: 1303, 567, 16, 16
+icon-curveStepped
+  bounds: 1321, 567, 16, 16
+icon-curveStepped-disabled
+  bounds: 1339, 567, 16, 16
+icon-cut
+  bounds: 1357, 567, 16, 16
+icon-cut-disabled
+  bounds: 1375, 567, 16, 16
+icon-defaults
+  bounds: 1393, 567, 16, 16
+icon-delete
+  bounds: 1411, 567, 16, 16
+icon-delete-disabled
+  bounds: 1429, 567, 16, 16
+icon-dialogClose
+  bounds: 352, 521, 33, 21
+icon-discard
+  bounds: 1447, 567, 16, 16
+icon-drawBones
+  bounds: 1756, 521, 19, 19
+icon-drawBones-disabled
+  bounds: 1777, 521, 19, 19
+icon-drawOrderRoot
+  bounds: 1465, 567, 16, 16
+icon-duplicate
+  bounds: 1483, 567, 16, 16
+icon-duplicate-disabled
+  bounds: 1501, 567, 16, 16
+icon-duplicate-linked
+  bounds: 1519, 567, 16, 16
+icon-duplicate-linked-disabled
+  bounds: 1537, 567, 16, 16
+icon-edit
+  bounds: 1555, 567, 16, 16
+icon-edit-disabled
+  bounds: 1573, 567, 16, 16
+icon-editBounds
+  bounds: 465, 603, 15, 16
+icon-editBounds-disabled
+  bounds: 482, 603, 15, 16
+icon-editBoundsCreate
+  bounds: 499, 603, 15, 16
+icon-editBoundsCreate-disabled
+  bounds: 516, 603, 15, 16
+icon-editBoundsDelete
+  bounds: 533, 603, 15, 16
+icon-editBoundsDelete-disabled
+  bounds: 550, 603, 15, 16
+icon-editBoundsNew
+  bounds: 567, 603, 15, 16
+icon-editClipping
+  bounds: 1591, 567, 16, 16
+icon-editClipping-disabled
+  bounds: 1609, 567, 16, 16
+icon-editClippingCreate
+  bounds: 1627, 567, 16, 16
+icon-editClippingCreate-disabled
+  bounds: 1645, 567, 16, 16
+icon-editClippingDelete
+  bounds: 1663, 567, 16, 16
+icon-editClippingDelete-disabled
+  bounds: 1681, 567, 16, 16
+icon-editClippingNew
+  bounds: 1699, 567, 16, 16
+icon-editMesh
+  bounds: 584, 603, 15, 16
+icon-editMesh-disabled
+  bounds: 601, 603, 15, 16
+icon-editMeshCreate
+  bounds: 618, 603, 15, 16
+icon-editMeshDelete
+  bounds: 635, 603, 15, 16
+icon-editMeshGenerate
+  bounds: 652, 603, 15, 16
+icon-editMeshModify
+  bounds: 669, 603, 15, 16
+icon-editMeshNew
+  bounds: 686, 603, 15, 16
+icon-editMeshTrace
+  bounds: 1717, 567, 16, 16
+icon-editPath
+  bounds: 1735, 567, 16, 16
+icon-editPath-disabled
+  bounds: 1753, 567, 16, 16
+icon-editPathCreate
+  bounds: 1771, 567, 16, 16
+icon-editPathCreate-disabled
+  bounds: 1789, 567, 16, 16
+icon-editPathDelete
+  bounds: 1807, 567, 16, 16
+icon-editPathDelete-disabled
+  bounds: 1825, 567, 16, 16
+icon-editPathNew
+  bounds: 1843, 567, 16, 16
+icon-event
+  bounds: 1861, 567, 16, 16
+icon-event-audio
+  bounds: 1879, 567, 16, 16
+icon-eventFloat
+  bounds: 1798, 521, 19, 19
+icon-eventInteger
+  bounds: 1819, 521, 19, 19
+icon-eventRoot
+  bounds: 1897, 567, 16, 16
+icon-eventString
+  bounds: 1840, 521, 19, 19
+icon-expand
+  bounds: 1915, 567, 16, 16
+icon-export
+  bounds: 2023, 546, 17, 16
+icon-export-disabled
+  bounds: 2, 567, 17, 16
+icon-favorite
+  bounds: 1933, 567, 16, 16
+icon-favorite-checked
+  bounds: 1951, 567, 16, 16
+icon-favorite-over
+  bounds: 1969, 567, 16, 16
+icon-file-atlas
+  bounds: 1987, 567, 16, 16
+icon-file-data
+  bounds: 2005, 567, 16, 16
+icon-file-media
+  bounds: 2023, 567, 16, 16
+icon-file-project
+  bounds: 2, 585, 16, 16
+icon-file-settings
+  bounds: 20, 585, 16, 16
+icon-filter
+  bounds: 38, 585, 16, 16
+icon-filter-active
+  bounds: 56, 585, 16, 16
+icon-flipX
+  bounds: 1861, 521, 19, 19
+icon-flipY
+  bounds: 1882, 521, 19, 19
+icon-focus
+  bounds: 74, 585, 16, 16
+icon-folder
+  bounds: 92, 585, 16, 16
+icon-freeze
+  bounds: 703, 603, 15, 16
+icon-freeze-disabled
+  bounds: 720, 603, 15, 16
+icon-ghosting
+  bounds: 1125, 521, 19, 21
+icon-ghosting-disabled
+  bounds: 1146, 521, 19, 21
+icon-graphPresets
+  bounds: 110, 585, 16, 16
+icon-help
+  bounds: 516, 621, 9, 11
+icon-holdPrevious
+  bounds: 128, 585, 16, 16
+icon-ikMix
+  bounds: 146, 585, 16, 16
+icon-ikSoftness
+  bounds: 164, 585, 16, 16
+icon-image
+  bounds: 737, 603, 15, 16
+icon-imagePath
+  bounds: 1903, 521, 19, 19
+icon-imageRoot
+  bounds: 182, 585, 16, 16
+icon-imageUnused
+  bounds: 754, 603, 15, 16
+icon-importData
+  bounds: 21, 567, 17, 16
+icon-importProject
+  bounds: 40, 567, 17, 16
+icon-inherit
+  bounds: 200, 585, 16, 16
+icon-interpolated
+  bounds: 218, 585, 16, 16
+icon-key
+  bounds: 1167, 521, 19, 21
+icon-keyAdjust
+  bounds: 1034, 603, 13, 16
+icon-keyAdjust-checked
+  bounds: 1049, 603, 13, 16
+icon-keyAdjust-disabled
+  bounds: 1064, 603, 13, 16
+icon-keyFirst
+  bounds: 236, 585, 16, 16
+icon-keyLast
+  bounds: 254, 585, 16, 16
+icon-keyNext
+  bounds: 272, 585, 16, 16
+icon-keyOffset
+  bounds: 59, 567, 17, 16
+icon-keyOffset-disabled
+  bounds: 78, 567, 17, 16
+icon-keyPrev
+  bounds: 290, 585, 16, 16
+icon-keyShift
+  bounds: 308, 585, 16, 16
+icon-keyShift-disabled
+  bounds: 326, 585, 16, 16
+icon-load
+  bounds: 1924, 521, 19, 19
+icon-load-disabled
+  bounds: 1945, 521, 19, 19
+icon-lock
+  bounds: 344, 585, 16, 16
+icon-lock-disabled
+  bounds: 362, 585, 16, 16
+icon-log
+  bounds: 380, 585, 16, 16
+icon-logOut
+  bounds: 398, 585, 16, 16
+icon-mac
+  bounds: 1711, 319, 23, 26
+icon-mainToolbarDrag-checked
+  bounds: 416, 585, 16, 16
+icon-mainToolbarDrag-up
+  bounds: 434, 585, 16, 16
+icon-match
+  bounds: 452, 585, 16, 16
+icon-match-disabled
+  bounds: 470, 585, 16, 16
+icon-mesh
+  bounds: 488, 585, 16, 16
+icon-mesh-linked
+  bounds: 506, 585, 16, 16
+icon-mesh-source
+  bounds: 524, 585, 16, 16
+icon-meshUnlink
+  bounds: 542, 585, 16, 16
+icon-mode-animate
+  bounds: 1773, 603, 14, 14
+icon-mode-setup
+  bounds: 1789, 603, 14, 14
+icon-modern-chevrons-updown
+  bounds: 560, 585, 16, 16
+icon-modern-home
+  bounds: 578, 585, 16, 16
+icon-modern-home-over
+  bounds: 596, 585, 16, 16
+icon-modern-sliders
+  bounds: 614, 585, 16, 16
+icon-modern-welcome-docs
+  bounds: 632, 585, 16, 16
+icon-new
+  bounds: 771, 603, 15, 16
+icon-newEvent
+  bounds: 1966, 521, 19, 19
+icon-newEvent-disabled
+  bounds: 1987, 521, 19, 19
+icon-newProject
+  bounds: 650, 585, 16, 16
+icon-newSkeleton
+  bounds: 2003, 546, 18, 16
+icon-none
+  bounds: 2008, 521, 19, 19
+icon-null
+  bounds: 668, 585, 16, 16
+icon-ok
+  bounds: 686, 585, 16, 16
+icon-ok-disabled
+  bounds: 704, 585, 16, 16
+icon-options
+  bounds: 722, 585, 16, 16
+icon-optionsName
+  bounds: 1942, 603, 20, 13
+icon-optionsSelect
+  bounds: 504, 621, 10, 11
+icon-optionsVisibility
+  bounds: 377, 621, 17, 11
+icon-otherVersion
+  bounds: 740, 585, 16, 16
+icon-overlay-failed
+  bounds: 591, 621, 10, 10
+  offsets: 0, 0, 18, 18
+icon-overlay-missing
+  bounds: 603, 621, 10, 10
+  offsets: 0, 0, 18, 18
+icon-overlay-warning
+  bounds: 615, 621, 10, 10
+  offsets: 0, 0, 18, 18
+icon-pack
+  bounds: 758, 585, 16, 16
+icon-pack-disabled
+  bounds: 776, 585, 16, 16
+icon-packSettings
+  bounds: 794, 585, 16, 16
+icon-paste
+  bounds: 812, 585, 16, 16
+icon-paste-disabled
+  bounds: 830, 585, 16, 16
+icon-path
+  bounds: 848, 585, 16, 16
+icon-pathLength
+  bounds: 2, 546, 19, 19
+icon-pin-checked
+  bounds: 866, 585, 16, 16
+icon-pin-over
+  bounds: 884, 585, 16, 16
+icon-playBackward
+  bounds: 1244, 521, 20, 20
+icon-playForward
+  bounds: 1266, 521, 20, 20
+icon-playbackOptions
+  bounds: 1188, 521, 19, 21
+icon-point
+  bounds: 902, 585, 16, 16
+icon-poseBones
+  bounds: 23, 546, 19, 19
+icon-position
+  bounds: 44, 546, 19, 19
+icon-previewAdditive
+  bounds: 920, 585, 16, 16
+icon-previewRemove
+  bounds: 938, 585, 16, 16
+icon-prune
+  bounds: 956, 585, 16, 16
+icon-prune-disabled
+  bounds: 974, 585, 16, 16
+icon-recentProjects
+  bounds: 1301, 603, 17, 15
+icon-refresh
+  bounds: 992, 585, 16, 16
+icon-refresh-disabled
+  bounds: 1010, 585, 16, 16
+icon-refreshFolder
+  bounds: 65, 546, 19, 19
+icon-region
+  bounds: 1028, 585, 16, 16
+icon-rename
+  bounds: 1046, 585, 16, 16
+icon-rename-disabled
+  bounds: 1064, 585, 16, 16
+icon-repeat
+  bounds: 1082, 585, 16, 16
+icon-replace
+  bounds: 1376, 521, 21, 19
+icon-reset
+  bounds: 1100, 585, 16, 16
+icon-reset-disabled
+  bounds: 1118, 585, 16, 16
+icon-reverse
+  bounds: 788, 603, 15, 16
+icon-reverse-disabled
+  bounds: 805, 603, 15, 16
+icon-rotate
+  bounds: 86, 546, 19, 19
+icon-rulers
+  bounds: 1288, 521, 20, 20
+icon-save
+  bounds: 1136, 585, 16, 16
+icon-save-disabled
+  bounds: 1154, 585, 16, 16
+icon-saveAs
+  bounds: 1981, 546, 20, 16
+icon-scale
+  bounds: 107, 546, 19, 19
+icon-search-magnifier
+  bounds: 1172, 585, 16, 16
+icon-search-next
+  bounds: 1190, 585, 16, 16
+icon-search-prev
+  bounds: 1208, 585, 16, 16
+icon-selectBones
+  bounds: 1226, 585, 16, 16
+icon-selectBones-disabled
+  bounds: 1244, 585, 16, 16
+icon-selectVerts
+  bounds: 1262, 585, 16, 16
+icon-selectVerts-disabled
+  bounds: 1280, 585, 16, 16
+icon-setParent
+  bounds: 380, 546, 15, 19
+icon-setParent-disabled
+  bounds: 397, 546, 15, 19
+icon-shear
+  bounds: 128, 546, 19, 19
+icon-skeleton
+  bounds: 822, 603, 15, 16
+icon-skeletonAttachment
+  bounds: 839, 603, 15, 16
+icon-skin
+  bounds: 856, 603, 15, 16
+icon-skinAdd
+  bounds: 149, 546, 19, 19
+icon-skinAdd-disabled
+  bounds: 170, 546, 19, 19
+icon-skinPlaceholder
+  bounds: 873, 603, 15, 16
+icon-skinRemove
+  bounds: 191, 546, 19, 19
+icon-skinsRoot
+  bounds: 890, 603, 15, 16
+icon-slot
+  bounds: 1298, 585, 16, 16
+icon-slot-color
+  bounds: 287, 621, 12, 12
+  offsets: 2, 2, 16, 16
+icon-slot-colored
+  bounds: 1316, 585, 16, 16
+icon-slot-orderDown
+  bounds: 1334, 585, 16, 16
+icon-slot-orderUp
+  bounds: 1352, 585, 16, 16
+icon-slotRoot
+  bounds: 1370, 585, 16, 16
+icon-smooth
+  bounds: 1388, 585, 16, 16
+icon-smooth-disabled
+  bounds: 1406, 585, 16, 16
+icon-spacing
+  bounds: 212, 546, 19, 19
+icon-split
+  bounds: 1424, 585, 16, 16
+icon-split-disabled
+  bounds: 1442, 585, 16, 16
+icon-stepped
+  bounds: 1460, 585, 16, 16
+icon-tabAnimations
+  bounds: 1478, 585, 16, 16
+icon-tabAnimations-inactive
+  bounds: 1496, 585, 16, 16
+icon-tabAudio
+  bounds: 1514, 585, 16, 16
+icon-tabAudio-inactive
+  bounds: 1532, 585, 16, 16
+icon-tabDopesheet
+  bounds: 1550, 585, 16, 16
+icon-tabDopesheet-inactive
+  bounds: 1568, 585, 16, 16
+icon-tabGhosting
+  bounds: 1586, 585, 16, 16
+icon-tabGhosting-inactive
+  bounds: 1604, 585, 16, 16
+icon-tabGraph
+  bounds: 1622, 585, 16, 16
+icon-tabGraph-inactive
+  bounds: 1640, 585, 16, 16
+icon-tabInsert
+  bounds: 1171, 319, 15, 28
+icon-tabInspector
+  bounds: 1658, 585, 16, 16
+icon-tabInspector-inactive
+  bounds: 1676, 585, 16, 16
+icon-tabMeshTools
+  bounds: 1694, 585, 16, 16
+icon-tabMeshTools-inactive
+  bounds: 1712, 585, 16, 16
+icon-tabMetrics
+  bounds: 1730, 585, 16, 16
+icon-tabMetrics-inactive
+  bounds: 1748, 585, 16, 16
+icon-tabOutline
+  bounds: 1766, 585, 16, 16
+icon-tabOutline-inactive
+  bounds: 1784, 585, 16, 16
+icon-tabOverview
+  bounds: 1802, 585, 16, 16
+icon-tabOverview-inactive
+  bounds: 1820, 585, 16, 16
+icon-tabPlayback
+  bounds: 1838, 585, 16, 16
+icon-tabPlayback-inactive
+  bounds: 1856, 585, 16, 16
+icon-tabPreview
+  bounds: 1874, 585, 16, 16
+icon-tabPreview-disabled
+  bounds: 1892, 585, 16, 16
+icon-tabPreview-inactive
+  bounds: 1910, 585, 16, 16
+icon-tabSkins
+  bounds: 907, 603, 15, 16
+icon-tabSkins-inactive
+  bounds: 924, 603, 15, 16
+icon-tabSlotColor
+  bounds: 1928, 585, 16, 16
+icon-tabSlotColor-inactive
+  bounds: 1946, 585, 16, 16
+icon-tabTimeline
+  bounds: 1964, 585, 16, 16
+icon-tabTimeline-inactive
+  bounds: 1982, 585, 16, 16
+icon-tabTree
+  bounds: 2000, 585, 16, 16
+icon-tabTree-inactive
+  bounds: 2018, 585, 16, 16
+icon-tabWeights
+  bounds: 2, 603, 16, 16
+icon-tabWeights-inactive
+  bounds: 20, 603, 16, 16
+icon-titleOpen
+  bounds: 38, 603, 16, 16
+icon-titleOpen-over
+  bounds: 56, 603, 16, 16
+icon-titleRedo
+  bounds: 74, 603, 16, 16
+icon-titleRedo-over
+  bounds: 92, 603, 16, 16
+icon-titleSave
+  bounds: 110, 603, 16, 16
+icon-titleSave-over
+  bounds: 128, 603, 16, 16
+icon-titleUndo
+  bounds: 146, 603, 16, 16
+icon-titleUndo-over
+  bounds: 164, 603, 16, 16
+icon-translate
+  bounds: 233, 546, 19, 19
+icon-unpack
+  bounds: 182, 603, 16, 16
+icon-unpack-disabled
+  bounds: 200, 603, 16, 16
+icon-updateBindings
+  bounds: 254, 546, 19, 19
+icon-updateBindings-disabled
+  bounds: 275, 546, 19, 19
+icon-views
+  bounds: 218, 603, 16, 16
+icon-viewsMinimize
+  bounds: 687, 521, 24, 21
+icon-volume
+  bounds: 236, 603, 16, 16
+icon-weightAdd
+  bounds: 254, 603, 16, 16
+icon-weightDirect
+  bounds: 272, 603, 16, 16
+icon-weightRemove
+  bounds: 290, 603, 16, 16
+icon-weightReplace
+  bounds: 308, 603, 16, 16
+icon-weights
+  bounds: 296, 546, 19, 19
+icon-weights-disabled
+  bounds: 317, 546, 19, 19
+icon-welcomeNew
+  bounds: 338, 546, 19, 19
+icon-welcomeOpen
+  bounds: 359, 546, 19, 19
+icon-windows
+  bounds: 1310, 521, 20, 20
+icon-windowsLinux
+  bounds: 1198, 319, 51, 26
+icon-x
+  bounds: 1964, 319, 24, 24
+icon-zoom-fit
+  bounds: 1332, 521, 20, 20
+icon-zoom-magnifier
+  bounds: 1354, 521, 20, 20
+iconSelectBox-blank
+  bounds: 387, 521, 28, 21
+  split: 6, 17, 5, 10
+  pad: 6, 18, 0, 2
+iconSelectBox-closed
+  bounds: 417, 521, 28, 21
+  split: 6, 17, 5, 10
+  pad: 6, 17, 0, 2
+iconSelectBox-disabled
+  bounds: 447, 521, 28, 21
+  split: 6, 17, 5, 10
+  pad: 6, 17, 0, 2
+iconSelectBox-open
+  bounds: 477, 521, 28, 21
+  split: 6, 17, 5, 10
+  pad: 6, 17, 0, 2
+iconSelectBox-over
+  bounds: 507, 521, 28, 21
+  split: 6, 17, 5, 10
+  pad: 6, 17, 0, 2
+iconSelectBoxDark-open
+  bounds: 537, 521, 28, 21
+  split: 6, 17, 5, 10
+  pad: 6, 18, 0, 2
+iconSelectBoxDark-over
+  bounds: 567, 521, 28, 21
+  split: 6, 17, 5, 10
+  pad: 6, 18, 0, 2
+label-axes
+  bounds: 1188, 319, 8, 28
+  offsets: 0, 20, 8, 65
+label-compensate
+  bounds: 520, 319, 10, 65
+label-options
+  bounds: 682, 319, 10, 43
+  offsets: 0, 11, 10, 65
+label-skinning
+  bounds: 612, 319, 10, 46
+  offsets: 0, 9, 10, 65
+label-tools
+  bounds: 1105, 319, 8, 29
+  offsets: 0, 17, 8, 65
+label-transform
+  bounds: 532, 319, 8, 59
+  offsets: 0, 3, 8, 65
+line
+  bounds: 1239, 521, 3, 21
+  split: 0, 0, 9, 9
+logo
+  bounds: 908, 319, 89, 29
+logoGlow
+  bounds: 999, 319, 89, 29
+radio-off
+  bounds: 1560, 603, 14, 15
+  offsets: 0, 0, 19, 17
+radio-on
+  bounds: 326, 603, 16, 16
+  offsets: 0, 0, 19, 17
+radio-over
+  bounds: 344, 603, 16, 16
+  offsets: 0, 0, 19, 17
+scrollpane-horiz-fade
+  bounds: 1051, 621, 44, 3
+scrollpane-horiz-fade2
+  bounds: 1160, 621, 11, 3
+  split: 0, 0, 0, 3
+scrollpane-horiz-fadeDark
+  bounds: 1173, 621, 11, 3
+  split: 0, 0, 0, 3
+scrollpane-horiz-fadeDarkLarge
+  bounds: 845, 319, 1, 31
+scrollpane-horiz-fadeLight
+  bounds: 1186, 621, 11, 3
+  split: 0, 0, 0, 3
+scrollpane-horiz-handle
+  bounds: 95, 621, 30, 12
+  split: 4, 25, 7, 4
+scrollpane-horiz-handle-small
+  bounds: 301, 621, 11, 12
+  split: 4, 4, 7, 4
+scrollpane-horiz-handleWide
+  bounds: 558, 546, 30, 18
+  split: 5, 24, 13, 4
+scrollpane-roundHoriz-handle
+  bounds: 127, 621, 30, 12
+  split: 4, 25, 7, 4
+scrollpane-roundVert-handle
+  bounds: 880, 319, 12, 30
+  split: 7, 4, 25, 4
+scrollpane-vert-fadeDark
+  bounds: 527, 621, 3, 11
+  split: 0, 3, 0, 0
+scrollpane-vert-fadeLight
+  bounds: 532, 621, 3, 11
+  split: 0, 3, 0, 0
+scrollpane-vert-handle
+  bounds: 894, 319, 12, 30
+  split: 7, 4, 25, 4
+scrollpane-vert-handle-small
+  bounds: 411, 621, 12, 11
+  split: 7, 4, 4, 4
+scrollpane-vert-handleWide
+  bounds: 829, 319, 14, 31
+  split: 9, 4, 25, 5
+selectBox-closed
+  bounds: 597, 521, 28, 21
+  split: 6, 17, 5, 10
+  pad: 7, 17, 0, 2
+selectBox-list
+  bounds: 1061, 521, 20, 21
+  split: 6, 13, 5, 13
+  pad: 6, 13, 6, 14
+selectBox-open
+  bounds: 627, 521, 28, 21
+  split: 6, 17, 5, 10
+  pad: 7, 17, 0, 2
+selectBox-over
+  bounds: 657, 521, 28, 21
+  split: 6, 17, 5, 10
+  pad: 7, 17, 0, 2
+slider-horiz-notrack-bg
+  bounds: 286, 521, 30, 23
+  split: 6, 6, 7, 7
+  pad: 1, 2, -1, -1
+slider-horiz-notrack-knobBefore
+  bounds: 414, 546, 6, 19
+  split: 5, 0, 9, 9
+slider-horiz-notrack-round-bg
+  bounds: 220, 521, 31, 23
+  split: 7, 6, 9, 9
+  pad: 3, 2, -1, -1
+slider-horiz-tall-bg
+  bounds: 253, 521, 31, 23
+  split: 4, 6, 9, 9
+  pad: 0, 1, -1, -1
+slider-horiz-tall-handle
+  bounds: 1951, 546, 6, 17
+  split: 0, 6, 8, 8
+slider-horiz-tall-knobBefore
+  bounds: 318, 521, 8, 23
+  split: 3, 3, 9, 9
+  pad: 0, 1, -1, -1
+slider-progress-bg
+  bounds: 314, 621, 30, 11
+  split: 3, 3, 0, 11
+  pad: 0, 0, -1, -1
+slider-progress-knobBefore
+  bounds: 425, 621, 12, 11
+  split: 2, 2, 0, 11
+  pad: 0, 0, -1, -1
+slider-progress-knobBefore-fade
+  bounds: 396, 621, 13, 11
+  split: 6, 6, 0, 11
+  pad: 0, 0, -1, -1
+switch-off
+  bounds: 422, 546, 32, 18
+switch-off-disabled
+  bounds: 456, 546, 32, 18
+switch-on
+  bounds: 490, 546, 32, 18
+switch-on-disabled
+  bounds: 524, 546, 32, 18
+tab-center-checked
+  bounds: 1576, 603, 21, 14
+  split: 9, 9, 4, 7
+  pad: 9, 10, 0, 2
+tab-center-up
+  bounds: 1599, 603, 21, 14
+  split: 9, 9, 4, 7
+  pad: 9, 10, 0, 2
+tab-flat-checked-animate
+  bounds: 1736, 319, 16, 26
+  split: 4, 4, 4, 4
+  pad: 10, 10, 5, 5
+tab-flat-checked-setup
+  bounds: 1754, 319, 16, 26
+  split: 4, 4, 4, 4
+  pad: 10, 10, 5, 5
+tab-flat-over
+  bounds: 1772, 319, 16, 26
+  split: 4, 4, 4, 4
+  pad: 10, 10, 5, 5
+tab-flat-up
+  bounds: 1790, 319, 16, 26
+  split: 4, 4, 4, 4
+  pad: 10, 10, 5, 5
+tab-left-checked
+  bounds: 1640, 603, 16, 14
+  split: 4, 9, 4, 7
+  pad: 4, 10, 0, 2
+tab-left-up
+  bounds: 1658, 603, 16, 14
+  split: 4, 9, 4, 7
+  pad: 4, 10, 0, 2
+tab-straight
+  bounds: 1805, 603, 11, 14
+  split: 4, 4, 4, 7
+  pad: 4, 5, 0, 2
+textField-cursor
+  bounds: 1036, 621, 3, 5
+  split: 1, 1, 2, 2
+textField-round
+  bounds: 832, 521, 21, 21
+  split: 5, 5, 5, 5
+  pad: -1, -1, 0, 2
+textField-round-error
+  bounds: 855, 521, 21, 21
+  split: 5, 5, 5, 5
+  pad: -1, -1, 0, 2
+textField-round-focus
+  bounds: 878, 521, 21, 21
+  split: 8, 8, 9, 8
+  pad: 5, 5, 0, 2
+textField-round-left
+  bounds: 901, 521, 21, 21
+  split: 5, 4, 5, 5
+  pad: 6, 4, 0, 2
+textField-round-left-focus
+  bounds: 924, 521, 21, 21
+  split: 7, 4, 9, 8
+  pad: 6, 4, 0, 2
+textField-round-left-open
+  bounds: 947, 521, 21, 21
+  split: 5, 4, 5, 5
+  pad: 6, 4, 0, 2
+textField-round-left-open-focus
+  bounds: 970, 521, 21, 21
+  split: 7, 4, 9, 8
+  pad: 6, 4, 0, 2
+textField-round-right
+  bounds: 993, 521, 21, 21
+  split: 4, 5, 5, 5
+  pad: 4, 6, 0, 2
+textField-round-right-focus
+  bounds: 1016, 521, 21, 21
+  split: 5, 7, 7, 7
+  pad: 4, 6, 0, 2
+textField-square
+  bounds: 1209, 521, 13, 21
+  split: 4, 6, 5, 5
+  pad: 4, 6, 0, 2
+textField-square-focus
+  bounds: 1224, 521, 13, 21
+  split: 4, 6, 5, 5
+  pad: 4, 6, 0, 2
+tree-bg
+  bounds: 362, 603, 16, 16
+  split: 4, 4, 2, 2
+  pad: 0, 0, 1, 0
+tree-bgScrollFade
+  bounds: 1097, 621, 44, 3
+tree-collapse
+  bounds: 630, 546, 16, 18
+  offsets: 7, 5, 28, 36
+tree-drag
+  bounds: 1818, 603, 9, 14
+tree-expand
+  bounds: 648, 546, 16, 18
+  offsets: 7, 5, 28, 36
+tree-minus
+  bounds: 966, 621, 8, 6
+tree-plus
+  bounds: 827, 621, 7, 8
+  offsets: 1, 0, 8, 8
+tree-separator-left
+  bounds: 992, 621, 6, 6
+  split: 4, 1, 0, 6
+tree-separator-right
+  bounds: 1000, 621, 6, 6
+  split: 1, 4, 0, 6
+white
+  bounds: 1209, 621, 3, 3
+zoom-bg
+  bounds: 442, 319, 19, 94
+  split: 0, 0, 0, 0
+  pad: -1, -1, 9, 4
+zoom-handle
+  bounds: 491, 621, 11, 11
+zoom-horiz-bg
+  bounds: 1829, 603, 42, 13
+  split: 20, 20, 0, 13
+  pad: 15, 15, -1, -1
+zoom-status-bg
+  bounds: 1964, 603, 20, 13
+  split: 6, 6, 0, 13
+  pad: 2, 2, 0, 0
+
+skin2.png
+size: 2048, 404
+filter: Linear, Linear
+editor/bone-150
+  bounds: 1799, 344, 154, 21
+editor/bone-300
+  bounds: 1137, 275, 320, 39
+editor/bone-600
+  bounds: 366, 2, 609, 70
+editor/bone-T-large
+  bounds: 1782, 2, 67, 67
+editor/bone-T-small
+  bounds: 1893, 275, 35, 35
+editor/bone-arrowDown-large
+  bounds: 1851, 2, 67, 67
+editor/bone-arrowDown-small
+  bounds: 1930, 275, 35, 35
+editor/bone-arrowLeft-large
+  bounds: 1920, 2, 67, 67
+editor/bone-arrowLeft-small
+  bounds: 1967, 275, 35, 35
+editor/bone-arrowLeftRight-large
+  bounds: 2, 206, 67, 67
+editor/bone-arrowLeftRight-small
+  bounds: 2004, 275, 35, 35
+editor/bone-arrowRight-large
+  bounds: 71, 206, 67, 67
+editor/bone-arrowRight-small
+  bounds: 2, 344, 35, 35
+editor/bone-arrowUp-large
+  bounds: 140, 206, 67, 67
+editor/bone-arrowUp-small
+  bounds: 39, 344, 35, 35
+editor/bone-arrowUpDown-large
+  bounds: 209, 206, 67, 67
+editor/bone-arrowUpDown-small
+  bounds: 76, 344, 35, 35
+editor/bone-arrows-large
+  bounds: 278, 206, 67, 67
+editor/bone-arrows-small
+  bounds: 113, 344, 35, 35
+editor/bone-arrowsB-large
+  bounds: 347, 206, 67, 67
+editor/bone-arrowsB-small
+  bounds: 150, 344, 35, 35
+editor/bone-asterisk-large
+  bounds: 416, 206, 67, 67
+editor/bone-asterisk-small
+  bounds: 187, 344, 35, 35
+editor/bone-chevron-large
+  bounds: 485, 206, 67, 67
+editor/bone-chevron-small
+  bounds: 224, 344, 35, 35
+editor/bone-circle-large
+  bounds: 554, 206, 67, 67
+editor/bone-circle-small
+  bounds: 261, 344, 35, 35
+editor/bone-diamond-large
+  bounds: 623, 206, 67, 67
+editor/bone-diamond-small
+  bounds: 298, 344, 35, 35
+editor/bone-diamondB-large
+  bounds: 692, 206, 67, 67
+editor/bone-diamondB-small
+  bounds: 335, 344, 35, 35
+editor/bone-eye-large
+  bounds: 761, 206, 67, 67
+editor/bone-eye-small
+  bounds: 372, 344, 35, 35
+editor/bone-fire-large
+  bounds: 830, 206, 67, 67
+editor/bone-fire-small
+  bounds: 409, 344, 35, 35
+editor/bone-foot-large
+  bounds: 899, 206, 67, 67
+editor/bone-foot-small
+  bounds: 446, 344, 35, 35
+editor/bone-footLeft-large
+  bounds: 968, 206, 67, 67
+editor/bone-footLeft-small
+  bounds: 483, 344, 35, 35
+editor/bone-footRight-large
+  bounds: 1037, 206, 67, 67
+editor/bone-footRight-small
+  bounds: 520, 344, 35, 35
+editor/bone-gear-large
+  bounds: 1106, 206, 67, 67
+editor/bone-gear-small
+  bounds: 557, 344, 35, 35
+editor/bone-gun-large
+  bounds: 1175, 206, 67, 67
+editor/bone-gun-small
+  bounds: 594, 344, 35, 35
+editor/bone-handLeft-large
+  bounds: 1244, 206, 67, 67
+editor/bone-handLeft-small
+  bounds: 631, 344, 35, 35
+editor/bone-handRight-large
+  bounds: 1313, 206, 67, 67
+editor/bone-handRight-small
+  bounds: 668, 344, 35, 35
+editor/bone-ik-large
+  bounds: 1382, 206, 67, 67
+editor/bone-ik-small
+  bounds: 705, 344, 35, 35
+editor/bone-mouth-large
+  bounds: 1451, 206, 67, 67
+editor/bone-mouth-small
+  bounds: 742, 344, 35, 35
+editor/bone-muzzleFlash-large
+  bounds: 1520, 206, 67, 67
+editor/bone-muzzleFlash-small
+  bounds: 779, 344, 35, 35
+editor/bone-outline-150
+  bounds: 2, 381, 154, 21
+editor/bone-outline-300
+  bounds: 1459, 275, 320, 39
+editor/bone-outline-600
+  bounds: 977, 2, 609, 70
+editor/bone-particles-large
+  bounds: 282, 2, 64, 80
+editor/bone-particles-small
+  bounds: 1103, 275, 32, 40
+editor/bone-romanI-large
+  bounds: 1589, 206, 67, 67
+editor/bone-romanI-small
+  bounds: 816, 344, 35, 35
+editor/bone-romanII-large
+  bounds: 1658, 206, 67, 67
+editor/bone-romanII-small
+  bounds: 853, 344, 35, 35
+editor/bone-romanIII-large
+  bounds: 1727, 206, 67, 67
+editor/bone-romanIII-small
+  bounds: 890, 344, 35, 35
+editor/bone-romanIV-large
+  bounds: 1796, 206, 67, 67
+editor/bone-romanIV-small
+  bounds: 927, 344, 35, 35
+editor/bone-romanIX-large
+  bounds: 1865, 206, 67, 67
+editor/bone-romanIX-small
+  bounds: 964, 344, 35, 35
+editor/bone-romanV-large
+  bounds: 1934, 206, 67, 67
+editor/bone-romanV-small
+  bounds: 1001, 344, 35, 35
+editor/bone-romanVI-large
+  bounds: 2, 275, 67, 67
+editor/bone-romanVI-small
+  bounds: 1038, 344, 35, 35
+editor/bone-romanVII-large
+  bounds: 1695, 2, 85, 67
+editor/bone-romanVII-small
+  bounds: 1847, 275, 44, 35
+editor/bone-romanVIII-large
+  bounds: 1588, 2, 105, 67
+editor/bone-romanVIII-small
+  bounds: 1791, 275, 54, 35
+editor/bone-romanX-large
+  bounds: 71, 275, 67, 67
+editor/bone-romanX-small
+  bounds: 1075, 344, 35, 35
+editor/bone-rotate-large
+  bounds: 140, 275, 67, 67
+editor/bone-rotate-small
+  bounds: 1112, 344, 35, 35
+editor/bone-shield-large
+  bounds: 209, 275, 67, 67
+editor/bone-shield-small
+  bounds: 1149, 344, 35, 35
+editor/bone-speechBubble-large
+  bounds: 278, 275, 67, 67
+editor/bone-speechBubble-small
+  bounds: 1186, 344, 35, 35
+editor/bone-spiral-large
+  bounds: 50, 2, 120, 120
+editor/bone-spiral-small
+  bounds: 347, 275, 67, 67
+editor/bone-square-large
+  bounds: 416, 275, 67, 67
+editor/bone-square-small
+  bounds: 1223, 344, 35, 35
+editor/bone-star-large
+  bounds: 485, 275, 67, 67
+editor/bone-star-small
+  bounds: 1260, 344, 35, 35
+editor/bone-straightLine-large
+  bounds: 554, 275, 67, 67
+editor/bone-straightLine-small
+  bounds: 1297, 344, 35, 35
+editor/bone-sword-large
+  bounds: 1021, 275, 80, 44
+editor/bone-sword-small
+  bounds: 1682, 344, 41, 23
+editor/bone-triangle-large
+  bounds: 623, 275, 67, 67
+editor/bone-triangle-small
+  bounds: 1334, 344, 35, 35
+editor/bone-warning-large
+  bounds: 692, 275, 67, 67
+editor/bone-warning-small
+  bounds: 1371, 344, 35, 35
+editor/line
+  bounds: 204, 381, 3, 21
+  split: 0, 0, 9, 9
+editor/line-arrow
+  bounds: 228, 381, 20, 15
+editor/null-10
+  bounds: 283, 381, 1, 14
+editor/null-100
+  bounds: 38, 2, 10, 127
+editor/null-160
+  bounds: 2, 2, 16, 202
+editor/null-30
+  bounds: 1781, 275, 3, 38
+editor/null-short-10
+  bounds: 286, 381, 1, 12
+editor/null-short-100
+  bounds: 172, 2, 10, 118
+editor/null-short-160
+  bounds: 20, 2, 16, 192
+editor/null-short-30
+  bounds: 1786, 275, 3, 36
+editor/pathConstraint
+  bounds: 1445, 344, 39, 33
+editor/pie-large
+  bounds: 1612, 344, 25, 25
+editor/pie-large-selected
+  bounds: 1486, 344, 31, 31
+editor/pie-linked-large
+  bounds: 1519, 344, 29, 29
+editor/pie-linked-small
+  bounds: 1725, 344, 23, 23
+editor/pie-small
+  bounds: 209, 381, 17, 17
+editor/pie-small-selected
+  bounds: 1750, 344, 23, 23
+editor/point-large
+  bounds: 761, 275, 67, 67
+editor/point-small
+  bounds: 1408, 344, 35, 35
+editor/rim-15
+  bounds: 250, 381, 15, 15
+editor/rim-25
+  bounds: 1639, 344, 25, 25
+editor/rim-50
+  bounds: 894, 275, 56, 56
+editor/tool-length
+  bounds: 1666, 344, 14, 24
+editor/tool-origin
+  bounds: 158, 381, 21, 21
+editor/tool-originOver
+  bounds: 181, 381, 21, 21
+editor/tool-pose
+  bounds: 1775, 344, 22, 22
+editor/tool-rotate
+  bounds: 830, 275, 62, 62
+editor/tool-scale
+  bounds: 952, 275, 27, 55
+  split: 0, 27, 4, 43
+editor/tool-shear-circle
+  bounds: 184, 2, 96, 96
+editor/tool-shear-line
+  bounds: 981, 275, 16, 48
+editor/tool-shear-line-shadow
+  bounds: 348, 2, 16, 72
+editor/tool-translate
+  bounds: 999, 275, 20, 46
+editor/vertex-linked
+  bounds: 289, 381, 11, 11
+editor/vertex-linked-selected
+  bounds: 267, 381, 14, 14
+editor/vertex-round
+  bounds: 336, 381, 7, 7
+editor/vertex-round-selected
+  bounds: 302, 381, 10, 10
+editor/vertex-square
+  bounds: 326, 381, 8, 8
+editor/vertex-square-selected
+  bounds: 314, 381, 10, 10
+editor/vertex-triangle
+  bounds: 1550, 344, 29, 29
+editor/vertex-triangle-selected
+  bounds: 1581, 344, 29, 29
+
+skin3.png
+size: 63, 21
+repeat: x
+line/line-dashed
+  bounds: 0, 0, 63, 21

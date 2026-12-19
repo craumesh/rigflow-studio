@@ -1,0 +1,75 @@
+# Keyboard layouts for hotkeys.txt.
+#
+# hotkeys.txt always names keys by their QWERTY (US) position. For every other layout,
+# each line below maps a QWERTY key to the key at the same physical position on that
+# layout. Keys that are not listed are the same as on QWERTY.
+#
+#   QWERTY_KEY = LAYOUT_KEY
+#
+# Section names match the KeyboardLayout enum constants.
+
+[azertyFrench]
+GRAVE         = APOSTROPHE
+MINUS         = LEFT_BRACKET
+Q             = A
+W             = Z
+LEFT_BRACKET  = RIGHT_BRACKET
+RIGHT_BRACKET = SEMICOLON
+A             = Q
+SEMICOLON     = M
+APOSTROPHE    = GRAVE
+Z             = W
+M             = COMMA
+COMMA         = PERIOD
+PERIOD        = SLASH
+SLASH         = GRAVE
+
+[dvorakUS]
+MINUS             = LEFT_BRACKET
+EQUALS            = RIGHT_BRACKET
+Q                 = APOSTROPHE
+W                 = COMMA
+E                 = PERIOD
+R                 = P
+T                 = Y
+Y                 = F
+U                 = G
+I                 = C
+O                 = R
+P                 = L
+LEFT_BRACKET      = SLASH
+RIGHT_BRACKET     = EQUALS
+S                 = O
+D                 = E
+F                 = U
+G                 = I
+H                 = D
+J                 = H
+K                 = T
+L                 = N
+SEMICOLON         = S
+APOSTROPHE        = MINUS
+Z                 = SEMICOLON
+X                 = Q
+C                 = J
+V                 = K
+B                 = X
+N                 = B
+COMMA             = W
+PERIOD            = V
+SLASH             = Z
+
+[qwertzGerman]
+GRAVE         = BACKSLASH
+MINUS         = LEFT_BRACKET
+EQUALS        = RIGHT_BRACKET
+Y             = Z
+LEFT_BRACKET  = SEMICOLON
+RIGHT_BRACKET = EQUALS
+BACKSLASH     = SLASH
+SEMICOLON     = GRAVE
+Z             = Y
+SLASH         = MINUS
+
+[qwertzRussian]
+# Same as QWERTY.

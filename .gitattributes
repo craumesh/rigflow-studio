@@ -1,0 +1,2 @@
+# Golden fixture files are compared byte-for-byte: preserve exact bytes on checkout.
+src/app/src/test/resources/fixtures/golden/** -text

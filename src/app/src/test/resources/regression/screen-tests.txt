@@ -1,0 +1,6 @@
+# Tests that show a window on the user's screen, left out by ./build.sh regress --no-screen.
+# Line format: <SimpleClassName> (every test of the class) or <SimpleClassName>#<method> (that test only)
+NativeFileDialogGuiTest
+LauncherSmokeTest#i_editorStartsOnTheLwjglFfmPath
+CliImageExportSmokeTest
+DistSmokeTest#b_windowScriptStartsTheEditor

@@ -1,0 +1,74 @@
+# Rigflow hotkeys
+#
+# One action per line:  Action Name: key, key, ...
+# A key is optional modifiers joined with "+" (ctrl or cmd, shift, alt or opt) followed by
+# a QWERTY key name (A, F1, DELETE, NUM_1, LEFT_BRACKET, ...) or a quoted character such as ','.
+# Keys are named by their position on a QWERTY (US) keyboard; the keyboard layout chosen in
+# Settings translates them. Leave the right side empty to unmap an action.
+# Lines starting with # are comments. Missing actions are added back with their defaults.
+#
+# Maya-style preset. Only the actions that differ from the default hotkeys are listed.
+# To use it, copy these lines into your hotkeys.txt (Settings > Files > Hotkeys); every
+# action not listed keeps its default key.
+
+[General]
+Setup/Animate Mode: ctrl + TAB
+Zoom To Fit: ctrl + F
+Zoom To 100%: F
+Fullscreen: ctrl + shift + alt + F
+
+[Views]
+Dopesheet View: alt + D
+Ghosting View: alt + H
+Graph View: alt + G
+Metrics View: alt + M
+Mesh Tools View: alt + E
+Preview View: alt + R
+Tree View: alt + T
+Weights View: alt + W
+
+[Tools]
+Shear Tool: Q
+Scale Tool: R
+Rotate Tool: E
+Translate Tool: W
+Last Tool:
+Local Axes:
+Parent Axes:
+World Axes:
+Bone Compensation:
+Image Compensation:
+
+[Selection]
+Deselect: ESCAPE
+
+[Menu]
+Settings: F12
+
+[General]
+Next Skin: L
+Previous Skin: K
+
+[Attachments]
+Edit Mesh - Deformed: TAB
+
+[Keying]
+Key Edited: A
+Key Active: S
+Key Selected: ctrl + A
+Key Dopesheet: ctrl + shift + D
+Key Translation: shift + W
+Key Rotation: shift + E
+Key Scale: shift + R
+
+[Playback]
+Play Forward: SPACE
+Play Backward:
+First Key:
+Last Key:
+Next Key: PERIOD
+Previous Key: COMMA
+Next Frame: alt + PERIOD
+Next Frame (10):
+Previous Frame: alt + COMMA
+Previous Frame (10):

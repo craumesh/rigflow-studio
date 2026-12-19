@@ -1,0 +1,10 @@
+# Build output
+/build/
+*.class
+*.log
+*.aot
+
+# Editor / OS metadata
+.idea/
+.vscode/
+.DS_Store

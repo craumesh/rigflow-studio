@@ -1,0 +1,627 @@
+bg-dark-border	849	451	21	21	5, 4, 5, 5	-1, -1, 0, 2	-
+bg-dialog	767	0	55	103	27, 27, 42, 60	14, 13, 41, 14	-
+bg-dialog-blue	766	342	26	28	4, 21, 0, 28	-1, -1, 0, 1	-
+bg-dialog-gray	794	342	26	28	4, 21, 0, 28	-1, -1, 0, 1	-
+bg-dialogRight	806	240	20	37	1, 18, 17, 19	0, 13, 12, 14	-
+bg-dim	796	176	15	43	6, 6, 34, 6	-	-
+bg-drag	638	977	15	15	4, 4, 4, 4	-	-
+bg-editor	767	176	15	44	6, 6, 35, 6	-1, -1, 0, 6	-
+bg-graph	351	941	9	9	4, 4, 4, 4	1, 1, 1, 1	-
+bg-group	655	977	15	15	4, 4, 4, 4	-1, -1, 1, 1	-
+bg-group-bottom	672	992	15	15	4, 4, 4, 4	-1, -1, 1, 1	-
+bg-group-top	689	992	15	15	4, 4, 4, 4	-1, -1, 1, 1	-
+bg-group-white	706	992	15	15	4, 4, 4, 4	-1, -1, 1, 1	-
+bg-white	774	999	15	15	4, 4, 4, 4	-1, -1, 1, 1	-
+bg-highlight	613	1008	11	11	5, 5, 5, 5	-	-
+bg-labelLeft	723	999	15	15	5, 5, 3, 5	-	-
+bg-mainMenu	597	869	18	16	5, 10, 4, 10	-	-
+bg-mainToolbar	740	999	15	15	4, 4, 4, 4	-1, -1, 1, 1	-
+bg-noButtons	767	105	55	69	27, 27, 42, 26	18, 17, 46, 18	-
+bg-options	626	1008	11	11	5, 5, 5, 5	-1, -1, 5, 3	-
+bg-pane	853	233	5	5	1, 1, 1, 1	-	-
+bg-paneContent	522	888	7	7	2, 2, 2, 2	-	-
+bg-paneDrop	828	240	30	30	13, 13, 13, 13	-	-
+bg-paneInner	828	927	7	7	2, 2, 2, 2	-	-
+bg-paneInnerLeft	860	263	10	7	4, 5, 3, 3	-	-
+bg-panel	286	975	14	14	4, 4, 4, 4	0, 0, 0, 0	-
+bg-panel-dark	846	635	21	21	6, 6, 6, 6	6, 6, 0, 2	-
+bg-panel-right	302	975	14	14	4, 4, 4, 4	0, 0, 0, 0	-
+bg-panel-white	318	975	14	14	5, 5, 5, 5	0, 0, 0, 0	-
+bg-treeHighlight	334	975	14	14	5, 5, 5, 5	0, 0, 0, 0	-
+bg-round	363	923	11	9	5, 5, 4, 4	-	-
+bg-separatorFilled	734	992	1	1	0, 0, 0, 0	-	-
+bg-separatorHoriz	801	275	3	1	0, 0, 0, 0	-	-
+bg-separatorHoriz-light	856	724	3	1	0, 0, 0, 0	-	-
+bg-separatorVert	759	865	1	3	0, 0, 0, 0	-	-
+bg-separatorVert-light	745	920	1	3	0, 0, 0, 0	-	-
+bg-showKey	757	999	15	15	4, 4, 4, 4	-1, -1, 1, 1	-
+bg-tab	796	635	23	21	5, 5, 5, 0	6, 6, 5, 3	-
+bg-tooltip	723	992	9	5	4, 4, 2, 2	-	-
+bg-tooltipArrowLeft	762	852	15	18	10, 4, 0, 18	-1, -1, 2, 2	-
+bg-tooltipArrowRight	779	852	15	18	4, 10, 0, 18	-1, -1, 2, 2	-
+bg-treeSearchHighlight	350	986	14	14	5, 5, 5, 5	0, 0, 0, 0	-
+bg-version	532	869	20	16	7, 10, 5, 8	-	-
+blank	734	995	1	1	-	-	2, 0, 3, 3
+bone-T	215	959	16	14	-	-	0, 1, 16, 16
+bone-arrowDown	778	872	16	16	-	-	-
+bone-arrowLeft	854	890	16	16	-	-	-
+bone-arrowLeftRight	611	994	16	12	-	-	0, 2, 16, 16
+bone-arrowRight	854	908	16	16	-	-	-
+bone-arrowUp	532	887	16	16	-	-	-
+bone-arrowUpDown	858	658	12	16	-	-	2, 0, 16, 16
+bone-arrows	550	887	16	16	-	-	-
+bone-arrowsB	568	887	16	16	-	-	-
+bone-asterisk	586	887	16	16	-	-	-
+bone-chevron	604	887	16	16	-	-	-
+bone-circle	622	887	16	16	-	-	-
+bone-diamond	640	887	16	16	-	-	-
+bone-diamondB	392	952	16	15	-	-	0, 0, 16, 16
+bone-eye	629	994	16	12	-	-	0, 2, 16, 16
+bone-fire	856	926	14	16	-	-	1, 0, 16, 16
+bone-foot	858	676	12	16	-	-	1, 0, 16, 16
+bone-footLeft	185	941	12	16	-	-	1, 0, 16, 16
+bone-footRight	199	941	12	16	-	-	2, 0, 16, 16
+bone-gear	658	887	16	16	-	-	-
+bone-gun	366	1001	16	13	-	-	0, 1, 16, 16
+bone-handLeft	856	589	14	16	-	-	1, 0, 16, 16
+bone-handRight	108	923	15	16	-	-	0, 0, 16, 16
+bone-ik	676	887	16	16	-	-	-
+bone-mouth	852	439	16	10	-	-	0, 3, 16, 16
+bone-muzzleFlash	384	1001	16	13	-	-	0, 1, 16, 16
+bone-particles	125	923	15	16	-	-	0, 0, 16, 16
+bone-romanI	862	518	7	16	-	-	4, 0, 16, 16
+bone-romanII	861	851	9	16	-	-	3, 0, 16, 16
+bone-romanIII	227	941	11	16	-	-	2, 0, 16, 16
+bone-romanIV	80	941	13	16	-	-	2, 0, 16, 16
+bone-romanIX	95	941	13	16	-	-	1, 0, 16, 16
+bone-romanV	240	941	11	16	-	-	2, 0, 16, 16
+bone-romanVI	110	941	13	16	-	-	1, 0, 16, 16
+bone-romanVII	142	923	15	16	-	-	0, 0, 16, 16
+bone-romanVIII	694	887	16	16	-	-	-
+bone-romanX	253	941	11	16	-	-	2, 0, 16, 16
+bone-rotate	712	902	16	16	-	-	-
+bone-shield	856	607	14	16	-	-	1, 0, 16, 16
+bone-speechBubble	410	952	16	15	-	-	0, 0, 16, 16
+bone-spiral	730	902	16	16	-	-	-
+bone-square	748	909	16	16	-	-	-
+bone-star	766	909	16	16	-	-	-
+bone-straightLine	456	986	16	6	-	-	0, 5, 16, 16
+bone-sword	784	909	16	16	-	-	-
+bone-triangle	402	1001	16	13	-	-	0, 2, 16, 16
+bone-warning	802	909	16	16	-	-	-
+button-animate	813	200	38	38	-	-	-
+button-blank	759	872	17	17	0, 0, 0, 0	5, 5, 0, 2	-
+button-default-blank	0	831	17	17	5, 5, 5, 5	5, 5, 0, 2	-
+button-center-disabled	778	890	17	17	5, 9, 5, 5	5, 5, 0, 2	-
+button-center-down	797	890	17	17	5, 9, 5, 5	5, 5, 0, 2	-
+button-center-over	816	890	17	17	5, 9, 5, 5	5, 5, 0, 2	-
+button-center-up	835	890	17	17	5, 9, 5, 5	5, 5, 0, 2	-
+button-close-down	798	451	49	21	-	-	-
+button-close-over	766	474	49	21	-	-	-
+button-close-up	817	474	49	21	-	-	-
+button-default-checked	19	831	17	17	5, 5, 5, 5	5, 5, 0, 2	-
+button-default-disabled	38	831	17	17	5, 5, 5, 5	5, 5, 0, 2	-
+button-default-down	57	831	17	17	5, 5, 5, 5	5, 5, 0, 2	-
+button-default-flash	76	831	17	17	5, 5, 5, 5	5, 5, 0, 2	-
+button-default-over	95	831	17	17	5, 5, 5, 5	5, 5, 0, 2	-
+button-default-up	114	831	17	17	5, 5, 5, 5	5, 5, 0, 2	-
+button-dot-checked	845	80	10	10	-	-	8, 3, 25, 16
+button-dot-disabled	184	975	15	14	-	-	6, 0, 25, 16
+button-dot-over	678	1009	10	10	-	-	8, 3, 25, 16
+button-dot-up	690	1009	10	10	-	-	8, 3, 25, 16
+button-eye	686	959	13	13	-	-	7, 1, 25, 16
+button-full-down	766	497	30	21	-	-	-
+button-full-over	798	497	30	21	-	-	-
+button-full-up	830	497	30	21	-	-	-
+button-glow	766	658	21	21	10, 9, 10, 9	8, 7, 8, 7	-
+button-key	791	999	15	15	-	-	6, 1, 25, 16
+button-key-disabled	133	831	17	17	10, 5, 4, 4	1, 1, 0, 0	-
+button-keyEdit-down	152	831	17	17	10, 5, 4, 4	1, 1, 0, 0	-
+button-keyEdit-over	171	831	17	17	10, 5, 4, 4	1, 1, 0, 0	-
+button-keyEdit-up	190	831	17	17	10, 5, 4, 4	1, 1, 0, 0	-
+button-keyLeft-disabled	209	831	17	17	10, 5, 4, 4	1, 1, 0, 0	-
+button-keyLeftEdit-down	228	831	17	17	10, 5, 4, 4	1, 1, 0, 0	-
+button-keyLeftEdit-over	247	831	17	17	10, 5, 4, 4	1, 1, 0, 0	-
+button-keyLeftEdit-up	266	831	17	17	10, 5, 4, 4	1, 1, 0, 0	-
+button-keyLeftNone-down	285	831	17	17	10, 5, 4, 4	1, 1, 0, 0	-
+button-keyLeftNone-over	304	831	17	17	10, 5, 4, 4	1, 1, 0, 0	-
+button-keyLeftNone-up	323	831	17	17	10, 5, 4, 4	1, 1, 0, 0	-
+button-keyLeftSet-down	342	831	17	17	10, 5, 4, 4	1, 1, 0, 0	-
+button-keyLeftSet-over	361	831	17	17	10, 5, 4, 4	1, 1, 0, 0	-
+button-keyLeftSet-up	0	850	17	17	10, 5, 4, 4	1, 1, 0, 0	-
+button-keyNone-down	19	850	17	17	10, 5, 4, 4	1, 1, 0, 0	-
+button-keyNone-over	38	850	17	17	10, 5, 4, 4	1, 1, 0, 0	-
+button-keyNone-up	57	850	17	17	10, 5, 4, 4	1, 1, 0, 0	-
+button-keySet-down	76	850	17	17	10, 5, 4, 4	1, 1, 0, 0	-
+button-keySet-over	95	850	17	17	10, 5, 4, 4	1, 1, 0, 0	-
+button-keySet-up	114	850	17	17	10, 5, 4, 4	1, 1, 0, 0	-
+button-left-checked	133	850	17	17	5, 9, 5, 5	5, 5, 0, 2	-
+button-left-disabled	152	850	17	17	5, 9, 5, 5	5, 5, 0, 2	-
+button-left-down	171	850	17	17	5, 9, 5, 5	5, 5, 0, 2	-
+button-left-over	190	850	17	17	5, 9, 5, 5	5, 5, 0, 2	-
+button-left-up	209	850	17	17	5, 9, 5, 5	5, 5, 0, 2	-
+button-maximize-down	766	520	30	21	-	-	-
+button-maximize-over	798	520	30	21	-	-	-
+button-maximize-up	830	520	30	21	-	-	-
+button-minimize-down	766	543	30	21	-	-	-
+button-minimize-over	798	543	30	21	-	-	-
+button-minimize-up	830	543	30	21	-	-	-
+button-paneMenu-down	551	1021	9	9	-	-	0, 2, 9, 11
+button-paneMenu-over	562	1021	9	9	-	-	0, 2, 9, 11
+button-paneMenu-up	573	1021	9	9	-	-	0, 2, 9, 11
+button-paneNewAnimation	438	1001	15	13	-	-	0, 2, 15, 15
+button-paneNewSkin	0	959	15	15	-	-	-
+button-paneSettings	478	994	15	13	-	-	0, 2, 15, 15
+button-right-checked	228	850	17	17	9, 5, 5, 5	6, 5, 0, 2	-
+button-right-disabled	247	850	17	17	9, 5, 5, 5	6, 5, 0, 2	-
+button-right-down	266	850	17	17	9, 5, 5, 5	6, 5, 0, 2	-
+button-right-over	285	850	17	17	9, 5, 5, 5	6, 5, 0, 2	-
+button-right-up	304	850	17	17	9, 5, 5, 5	6, 5, 0, 2	-
+button-setup	767	222	37	38	-	-	0, 0, 38, 38
+button-square-disabled	323	850	17	17	1, 3, 1, 1	6, 6, 0, 2	-
+button-square-down	342	850	17	17	1, 3, 1, 1	6, 6, 0, 2	-
+button-square-over	361	850	17	17	1, 3, 1, 1	6, 6, 0, 2	-
+button-square-up	380	861	17	17	1, 3, 1, 1	6, 6, 0, 2	-
+button-tab-up	821	635	23	21	5, 5, 5, 6	-1, -1, 4, 4	-
+button-tabRight-up	812	704	20	21	5, 1, 1, 5	-	-
+button-timelineFrame-down	767	296	21	13	-	-	-
+button-timelineFrame-over	410	986	21	13	-	-	-
+button-timelineFrame-up	433	986	21	13	-	-	-
+checkbox-off	820	909	16	16	-	-	0, 0, 19, 18
+checkbox-offDisabled	838	926	16	16	-	-	0, 0, 19, 18
+checkbox-on	0	869	16	16	-	-	0, 0, 19, 18
+checkbox-onDisabled	18	869	16	16	-	-	0, 0, 19, 18
+checkboxLight-off	36	869	16	16	-	-	0, 0, 19, 18
+checkboxLight-on	54	869	16	16	-	-	0, 0, 19, 18
+colorchooser-squares	767	262	32	32	-	-	-
+colorchooser-x	639	1008	11	11	-	-	3, 3, 17, 17
+cursor-circle	17	959	15	15	-	-	2, 2, 19, 19
+cursor-createTool-draw	399	861	17	17	-	-	1, 0, 19, 19
+cursor-meshLoopSelect	832	727	19	19	-	-	-
+cursor-minus	618	1021	13	7	-	-	3, 6, 19, 19
+cursor-pan	824	154	44	44	-	-	-
+cursor-pick	539	1008	29	11	-	-	-
+cursor-pieWeight	842	272	13	29	-	-	1, 0, 15, 29
+cursor-plus	495	994	13	13	-	-	3, 3, 19, 19
+cursor-translate	832	748	19	19	-	-	-
+cursor-zoom	784	176	10	44	-	-	17, 0, 44, 44
+dopesheet-fade	702	915	8	3	-	-	-
+dopesheet-frameArrow	842	303	11	6	-	-	-
+dopesheet-key	752	884	5	5	1, 1, 1, 1	-	-
+dopesheet-keyLine	584	1021	9	9	3, 3, 0, 9	-	-
+dopesheet-keyLineDashed	678	1021	120	1	-	-	-
+dopesheet-keySmall	857	295	5	5	1, 1, 1, 1	-	-
+dopesheet-loopEndArrow	494	861	6	6	-	-	-
+dopesheet-loopStartArrow	486	880	6	6	-	-	-
+dopesheet-minus	862	554	8	4	-	-	0, 2, 8, 8
+dopesheet-noAttachment	738	920	5	5	-	-	-
+dopesheet-noAttachment-selected	665	994	5	5	-	-	-
+dopesheet-plus	702	905	8	8	-	-	-
+dopesheet-round	510	994	13	13	6, 6, 6, 6	-	-
+dopesheet-timelineFade	633	1021	15	3	-	-	-
+dopesheet-timelineKey	652	1008	11	11	-	-	-
+envelope	351	952	20	15	-	-	-
+envelope-dot	595	1021	9	9	-	-	-
+envelope-fold	589	994	20	12	-	-	-
+envelope-fold-inside	492	1022	20	9	-	-	-
+envelope-unopened-foldLines	514	1022	16	9	-	-	-
+font-noto-13	383	577	381	246	-	-	0, 778, 384, 1024
+font-noto-13-ja	266	941	41	15	-	-	0, 1009, 384, 1024
+font-noto-13-kr	309	941	40	15	-	-	0, 1009, 384, 1024
+font-noto-13-noshadow	0	629	381	200	-	-	0, 824, 384, 1024
+font-noto-13-sc	502	850	70	17	-	-	0, 1007, 384, 1024
+font-noto-13-tc	796	871	71	17	-	-	0, 1007, 384, 1024
+font-noto-15	0	317	381	310	-	-	0, 714, 384, 1024
+font-noto-15-noshadow	383	317	381	258	-	-	0, 766, 384, 1024
+font-noto-22	0	0	765	315	-	-	0, 709, 768, 1024
+font-noto-22-mode	502	825	216	23	-	-	0, 1001, 768, 1024
+graphHandle-arrowDown	858	694	10	8	-	-	-
+graphHandle-arrowUp	856	625	10	8	-	-	-
+graphHandle-disabled	818	981	7	7	-	-	-
+graphHandle-over	862	536	7	7	-	-	-
+graphHandle-up	862	545	7	7	-	-	-
+icon-addSlot	72	869	16	16	-	-	-
+icon-all	796	852	19	17	-	-	0, 1, 19, 19
+icon-animation	159	923	15	16	-	-	-
+icon-animationRoot	754	981	14	16	-	-	0, 0, 16, 16
+icon-arrowDown	522	897	8	6	-	-	-
+tree-minus	818	990	8	6	-	-	-
+icon-arrowLeft	864	335	6	8	-	-	-
+icon-arrowReplace	606	1021	10	8	-	-	-
+icon-arrowRight	864	345	6	8	-	-	-
+icon-arrowRight-large	672	977	12	13	-	-	-
+icon-arrowUp	828	936	8	6	-	-	-
+icon-attachment	90	869	16	16	-	-	-
+icon-attachmentComp	418	861	17	17	-	-	0, 2, 19, 19
+icon-attachmentComp-disabled	679	850	18	17	-	-	0, 1, 19, 19
+icon-audio	108	869	16	16	-	-	-
+icon-audioMute	428	952	16	15	-	-	0, 0, 16, 16
+icon-audioPath	126	869	16	16	-	-	-
+icon-audioRoot	446	952	16	15	-	-	0, 0, 16, 16
+icon-audioUnused	144	869	16	16	-	-	-
+icon-auto	162	869	16	16	-	-	-
+icon-auto-disabled	180	869	16	16	-	-	-
+icon-autoKey	851	811	19	18	-	-	0, 1, 19, 21
+icon-autoKey-checked	766	812	19	18	-	-	0, 1, 19, 21
+icon-axisLocal	856	704	13	18	-	-	2, 0, 19, 19
+icon-axisParent	437	861	17	17	-	-	0, 0, 19, 19
+icon-axisWorld	456	861	17	17	-	-	0, 0, 19, 19
+icon-balance	233	959	16	14	-	-	0, 0, 16, 16
+icon-bind	766	749	19	19	-	-	-
+icon-bind-disabled	787	749	19	19	-	-	-
+icon-blending	699	850	18	17	-	-	0, 0, 19, 19
+icon-bone	176	923	15	16	-	-	1, 0, 16, 16
+icon-boneComp	719	865	18	17	-	-	0, 1, 19, 19
+icon-boneComp-disabled	739	865	18	17	-	-	0, 1, 19, 19
+icon-boneConstrained	193	923	15	16	-	-	1, 0, 16, 16
+icon-boneDisabled	808	749	19	19	-	-	-
+icon-boneIcon	198	869	16	16	-	-	-
+icon-boneLength	216	869	16	16	-	-	-
+icon-boundingBox	210	923	15	16	-	-	-
+icon-browse	617	869	18	16	-	-	0, 1, 19, 19
+icon-browse-disabled	787	812	19	18	-	-	0, 0, 19, 19
+icon-cancel	234	869	16	16	-	-	-
+icon-cancel-disabled	252	869	16	16	-	-	-
+icon-checkers	270	869	16	16	-	-	-
+icon-chevron-right	824	96	34	56	-	-	-
+icon-cleanUp	288	869	16	16	-	-	-
+icon-clear	306	869	16	16	-	-	-
+icon-clear-over	324	869	16	16	-	-	-
+icon-clipping	464	952	16	15	-	-	0, 0, 16, 16
+icon-clock	342	869	16	16	-	-	-
+icon-collapse	227	923	15	16	-	-	0, 0, 16, 16
+icon-color	360	869	16	16	-	-	-
+icon-constraintIK	378	880	16	16	-	-	-
+icon-constraintIKTarget	838	909	14	15	-	-	2, 1, 16, 16
+icon-constraintPath	396	880	16	16	-	-	-
+icon-constraintPathTarget	414	880	16	16	-	-	-
+icon-constraintTarget	702	1009	10	10	-	-	0, 0, 16, 16
+icon-constraintTransform	432	880	16	16	-	-	-
+icon-constraintTransformTarget	450	880	16	16	-	-	-
+icon-constraints	468	880	16	16	-	-	-
+icon-copy	486	888	16	16	-	-	-
+icon-copy-disabled	504	888	16	16	-	-	-
+icon-credits	482	960	16	15	-	-	0, 0, 16, 16
+icon-currentToolFilter	853	727	16	18	-	-	1, 1, 19, 19
+icon-curveBezier	522	905	16	16	-	-	-
+icon-curveBezier-disabled	540	905	16	16	-	-	-
+icon-curveLinear	558	905	16	16	-	-	-
+icon-curveLinear-disabled	576	905	16	16	-	-	-
+icon-curveStepped	594	905	16	16	-	-	-
+icon-curveStepped-disabled	612	905	16	16	-	-	-
+icon-cut	770	981	14	16	-	-	1, 0, 16, 16
+icon-cut-disabled	213	941	12	16	-	-	2, 0, 16, 16
+icon-defaults	630	905	16	16	-	-	-
+icon-delete	648	905	16	16	-	-	-
+icon-delete-disabled	666	905	16	16	-	-	-
+icon-dialogClose	176	959	18	14	-	-	8, 3, 33, 21
+icon-discard	684	905	16	16	-	-	-
+icon-drawBones	475	861	17	17	-	-	1, 0, 19, 19
+icon-drawBones-disabled	494	869	17	17	-	-	1, 0, 19, 19
+icon-drawOrderRoot	244	923	15	16	-	-	0, 0, 16, 16
+icon-duplicate	702	920	16	16	-	-	-
+icon-duplicate-disabled	720	920	16	16	-	-	-
+icon-duplicate-linked	738	927	16	16	-	-	-
+icon-duplicate-linked-disabled	756	927	16	16	-	-	-
+icon-edit	774	927	16	16	-	-	-
+icon-edit-disabled	792	927	16	16	-	-	-
+icon-editBounds	261	923	15	16	-	-	-
+icon-editBounds-disabled	278	923	15	16	-	-	-
+icon-editBoundsCreate	295	923	15	16	-	-	-
+icon-editBoundsCreate-disabled	312	923	15	16	-	-	-
+icon-editBoundsDelete	329	923	15	16	-	-	-
+icon-editBoundsDelete-disabled	346	923	15	16	-	-	-
+icon-editBoundsNew	363	934	15	16	-	-	-
+icon-editClipping	350	969	16	15	-	-	0, 0, 16, 16
+icon-editClipping-disabled	368	969	16	15	-	-	0, 1, 16, 16
+icon-editClippingCreate	810	927	16	16	-	-	-
+icon-editClippingCreate-disabled	828	944	16	16	-	-	-
+icon-editClippingDelete	386	969	16	15	-	-	0, 1, 16, 16
+icon-editClippingDelete-disabled	404	969	16	15	-	-	0, 1, 16, 16
+icon-editClippingNew	846	944	16	16	-	-	-
+icon-editMesh	380	934	15	16	-	-	-
+icon-editMesh-disabled	397	934	15	16	-	-	-
+icon-editMeshCreate	414	934	15	16	-	-	-
+icon-editMeshDelete	431	934	15	16	-	-	-
+icon-editMeshGenerate	448	934	15	16	-	-	-
+icon-editMeshModify	465	934	15	16	-	-	-
+icon-editMeshNew	482	942	15	16	-	-	-
+icon-editMeshTrace	0	887	16	16	-	-	-
+icon-editPath	18	887	16	16	-	-	-
+icon-editPath-disabled	36	887	16	16	-	-	-
+icon-editPathCreate	54	887	16	16	-	-	-
+icon-editPathCreate-disabled	72	887	16	16	-	-	-
+icon-editPathDelete-disabled	108	887	16	16	-	-	-
+icon-editPathDelete	90	887	16	16	-	-	-
+icon-editPathNew	126	887	16	16	-	-	-
+icon-event	144	887	16	16	-	-	-
+icon-event-audio	162	887	16	16	-	-	-
+icon-eventFloat	574	850	19	17	-	-	0, 0, 19, 19
+icon-eventInteger	595	850	19	17	-	-	0, 0, 19, 19
+icon-eventRoot	180	887	16	16	-	-	-
+icon-eventString	616	850	19	17	-	-	0, 0, 19, 19
+icon-expand	499	942	15	16	-	-	0, 0, 16, 16
+icon-export	657	869	17	16	-	-	-
+icon-export-disabled	676	869	17	16	-	-	-
+icon-favorite	198	887	16	16	-	-	-
+icon-favorite-checked	216	887	16	16	-	-	-
+icon-favorite-over	234	887	16	16	-	-	-
+icon-file-atlas	252	887	16	16	-	-	-
+icon-file-data	270	887	16	16	-	-	-
+icon-file-media	288	887	16	16	-	-	-
+icon-file-project	306	887	16	16	-	-	-
+icon-file-settings	324	887	16	16	-	-	-
+icon-filter	342	887	16	16	-	-	-
+icon-filter-active	360	887	16	16	-	-	-
+icon-flipX	829	769	19	19	-	-	-
+icon-flipY	850	769	19	19	-	-	-
+icon-focus	422	969	16	15	-	-	0, 0, 16, 16
+icon-folder	378	898	16	16	-	-	-
+icon-freeze	516	959	15	16	-	-	-
+icon-freeze-disabled	533	959	15	16	-	-	-
+icon-ghosting	808	812	19	18	-	-	0, 1, 19, 21
+icon-ghosting-disabled	829	831	19	18	-	-	0, 1, 19, 21
+icon-graphPresets	396	898	16	16	-	-	-
+icon-help	790	296	9	11	-	-	-
+icon-holdPrevious	440	969	16	15	-	-	0, 0, 16, 16
+icon-ikMix	414	898	16	16	-	-	-
+icon-ikSoftness	432	898	16	16	-	-	-
+icon-image	201	975	15	14	-	-	0, 1, 15, 16
+icon-imagePath	783	832	18	18	-	-	0, 0, 19, 19
+icon-imageRoot	450	898	16	16	-	-	-
+icon-imageUnused	218	975	15	14	-	-	0, 1, 15, 16
+icon-importData	695	869	17	16	-	-	-
+icon-importProject	714	884	17	16	-	-	-
+icon-inherit	468	898	16	16	-	-	-
+icon-interpolated	486	906	16	16	-	-	-
+icon-key	513	869	17	17	-	-	1, 2, 19, 21
+icon-keyAdjust	85	959	13	15	-	-	0, 1, 13, 16
+icon-keyAdjust-checked	100	959	13	15	-	-	0, 1, 13, 16
+icon-keyAdjust-disabled	115	959	13	15	-	-	0, 1, 13, 16
+icon-keyFirst	130	975	16	14	-	-	0, 1, 16, 16
+icon-keyLast	0	976	16	14	-	-	0, 1, 16, 16
+icon-keyNext	786	981	14	16	-	-	1, 0, 16, 16
+icon-keyOffset	733	884	17	16	-	-	-
+icon-keyOffset-disabled	752	891	17	16	-	-	-
+icon-keyPrev	802	981	14	16	-	-	1, 0, 16, 16
+icon-keyShift	504	906	16	16	-	-	-
+icon-keyShift-disabled	522	923	16	16	-	-	-
+icon-load	850	831	19	18	-	-	0, 1, 19, 19
+icon-load-disabled	766	770	19	19	-	-	-
+icon-lock	818	998	14	16	-	-	1, 0, 16, 16
+icon-lock-disabled	834	998	14	16	-	-	1, 0, 16, 16
+icon-log	850	998	14	16	-	-	1, 0, 16, 16
+icon-logOut	540	923	16	16	-	-	-
+icon-mac	839	342	23	26	-	-	-
+icon-mainToolbarDrag-checked	458	969	16	15	-	-	0, 0, 16, 16
+icon-mainToolbarDrag-up	0	941	14	16	-	-	1, 0, 16, 16
+icon-match	558	923	16	16	-	-	-
+icon-match-disabled	576	923	16	16	-	-	-
+icon-mesh	594	923	16	16	-	-	-
+icon-mesh-linked	612	923	16	16	-	-	-
+icon-mesh-source	630	923	16	16	-	-	-
+icon-meshUnlink	648	923	16	16	-	-	-
+icon-new	550	959	15	16	-	-	-
+icon-newEvent	266	958	19	15	-	-	0, 0, 19, 19
+icon-newEvent-disabled	576	869	19	16	-	-	0, 0, 19, 19
+icon-newProject	666	923	16	16	-	-	-
+icon-newSkeleton	637	869	18	16	-	-	-
+icon-none	637	850	19	17	-	-	0, 1, 19, 19
+icon-null	684	923	16	16	-	-	-
+icon-ok	235	975	15	14	-	-	1, 0, 16, 16
+icon-ok-disabled	252	975	15	14	-	-	1, 0, 16, 16
+icon-options	702	938	16	16	-	-	-
+icon-optionsName	456	994	20	13	-	-	-
+icon-optionsSelect	845	67	10	11	-	-	-
+icon-optionsVisibility	500	1009	17	11	-	-	-
+icon-otherVersion	720	938	16	16	-	-	-
+icon-overlay-failed	539	1021	10	10	-	-	0, 0, 18, 18
+icon-overlay-missing	468	1022	10	10	-	-	0, 0, 18, 18
+icon-overlay-warning	480	1022	10	10	-	-	0, 0, 18, 18
+icon-pack	738	945	16	16	-	-	-
+icon-pack-disabled	756	945	16	16	-	-	-
+icon-packSettings	774	945	16	16	-	-	-
+icon-paste	16	941	14	16	-	-	1, 0, 16, 16
+icon-paste-disabled	32	941	14	16	-	-	1, 0, 16, 16
+icon-path	792	945	16	16	-	-	-
+icon-pathLength	720	825	19	18	-	-	0, 0, 19, 19
+icon-pin-checked	810	945	16	16	-	-	-
+icon-pin-over	828	962	16	16	-	-	-
+icon-playBackward	798	429	17	20	-	-	1, 0, 20, 20
+icon-playForward	852	396	17	20	-	-	2, 0, 20, 20
+icon-playbackOptions	787	770	19	19	-	-	0, 1, 19, 21
+icon-point	846	962	16	16	-	-	-
+icon-poseBones	808	770	19	19	-	-	-
+icon-position	741	825	19	18	-	-	0, 0, 19, 19
+icon-previewAdditive	0	905	16	16	-	-	-
+icon-previewRemove	18	905	16	16	-	-	-
+icon-prune	476	977	16	15	-	-	0, 0, 16, 16
+icon-prune-disabled	494	977	16	15	-	-	0, 0, 16, 16
+icon-recentProjects	373	952	17	15	-	-	-
+icon-refresh	36	905	16	16	-	-	-
+icon-refresh-disabled	54	905	16	16	-	-	-
+icon-refreshFolder	762	832	19	18	-	-	0, 1, 19, 19
+icon-region	18	976	16	14	-	-	0, 1, 16, 16
+icon-rename	72	905	16	16	-	-	-
+icon-rename-disabled	90	905	16	16	-	-	-
+icon-repeat	108	905	16	16	-	-	-
+icon-replace	658	850	19	17	-	-	1, 1, 21, 19
+icon-reset	36	976	16	14	-	-	0, 1, 16, 16
+icon-reset-disabled	54	976	16	14	-	-	0, 1, 16, 16
+icon-reverse	567	959	15	16	-	-	-
+icon-reverse-disabled	584	959	15	16	-	-	-
+icon-rotate	803	832	18	18	-	-	0, 0, 19, 19
+icon-rulers	766	727	20	20	-	-	-
+icon-save	126	905	16	16	-	-	-
+icon-save-disabled	144	905	16	16	-	-	-
+icon-saveAs	554	869	20	16	-	-	-
+icon-scale	823	851	18	18	-	-	0, 0, 19, 19
+icon-search-magnifier	162	905	16	16	-	-	-
+icon-search-next	48	941	14	16	-	-	1, 0, 16, 16
+icon-search-prev	64	941	14	16	-	-	1, 0, 16, 16
+icon-selectBones	180	905	16	16	-	-	-
+icon-selectBones-disabled	198	905	16	16	-	-	-
+icon-selectVerts	216	905	16	16	-	-	-
+icon-selectVerts-disabled	234	905	16	16	-	-	-
+icon-setParent	601	959	15	16	-	-	0, 1, 15, 19
+icon-setParent-disabled	618	959	15	16	-	-	0, 1, 15, 19
+icon-shear	829	790	19	19	-	-	-
+icon-skeleton	635	959	15	16	-	-	-
+icon-skeletonAttachment	652	959	15	16	-	-	-
+icon-skin	34	959	15	15	-	-	0, 0, 15, 16
+icon-skinAdd	287	958	19	15	-	-	0, 1, 19, 19
+icon-skinAdd-disabled	308	958	19	15	-	-	0, 1, 19, 19
+icon-skinPlaceholder	269	975	15	14	-	-	0, 2, 15, 16
+icon-skinRemove	329	958	19	15	-	-	0, 1, 19, 19
+icon-skinsRoot	669	959	15	16	-	-	-
+icon-tabSkins	720	974	15	16	-	-	-
+icon-slot	252	905	16	16	-	-	-
+icon-slot-color	525	1008	12	12	-	-	2, 2, 16, 16
+icon-slot-colored	270	905	16	16	-	-	-
+icon-slot-orderDown	288	905	16	16	-	-	-
+icon-slot-orderUp	306	905	16	16	-	-	-
+icon-slotRoot	324	905	16	16	-	-	-
+icon-smooth	686	974	15	16	-	-	1, 0, 16, 16
+icon-smooth-disabled	703	974	15	16	-	-	1, 0, 16, 16
+icon-spacing	852	418	18	19	-	-	0, 0, 19, 19
+icon-split	342	905	16	16	-	-	-
+icon-split-disabled	360	905	16	16	-	-	-
+icon-stepped	512	977	16	15	-	-	0, 0, 16, 16
+icon-tabAnimations	125	941	13	16	-	-	2, 0, 16, 16
+icon-tabOverview	155	941	13	16	-	-	2, 0, 16, 16
+icon-tabAnimations-inactive	140	941	13	16	-	-	2, 0, 16, 16
+icon-tabOverview-inactive	170	941	13	16	-	-	2, 0, 16, 16
+icon-tabAudio	72	976	16	14	-	-	0, 1, 16, 16
+icon-tabAudio-inactive	90	976	16	14	-	-	0, 1, 16, 16
+icon-tabDopesheet	51	959	15	15	-	-	1, 0, 16, 16
+icon-tabDopesheet-inactive	68	959	15	15	-	-	1, 0, 16, 16
+icon-tabGhosting	378	916	16	16	-	-	-
+icon-tabGhosting-inactive	396	916	16	16	-	-	-
+icon-tabGraph	530	977	16	15	-	-	0, 0, 16, 16
+icon-tabGraph-inactive	548	977	16	15	-	-	0, 0, 16, 16
+icon-tabInsert	822	342	15	28	-	-	-
+icon-tabMeshTools	414	916	16	16	-	-	-
+icon-tabMeshTools-inactive	432	916	16	16	-	-	-
+icon-tabMetrics	566	977	16	15	-	-	0, 0, 16, 16
+icon-tabMetrics-inactive	450	916	16	16	-	-	-
+icon-tabOutline	468	916	16	16	-	-	-
+icon-tabOutline-inactive	486	924	16	16	-	-	-
+icon-tabPlayback	504	924	16	16	-	-	-
+icon-tabPlayback-inactive	522	941	16	16	-	-	-
+icon-tabPreview	540	941	16	16	-	-	-
+icon-tabPreview-disabled	558	941	16	16	-	-	-
+icon-tabPreview-inactive	576	941	16	16	-	-	-
+icon-tabSkins-inactive	737	981	15	16	-	-	-
+icon-tabSlotColor	594	941	16	16	-	-	-
+icon-tabSlotColor-inactive	612	941	16	16	-	-	-
+icon-tabTimeline	647	994	16	12	-	-	0, 1, 16, 16
+icon-tabTimeline-inactive	108	976	16	14	-	-	0, 0, 16, 16
+icon-tabTree	584	977	16	15	-	-	0, 0, 16, 16
+icon-tabTree-inactive	602	977	16	15	-	-	0, 0, 16, 16
+icon-tabWeights	630	941	16	16	-	-	-
+icon-weights	54	923	16	16	-	-	0, 0, 19, 19
+icon-tabWeights-inactive	648	941	16	16	-	-	-
+icon-titleOpen	666	941	16	16	-	-	-
+icon-titleOpen-over	684	941	16	16	-	-	-
+icon-titleRedo	702	956	16	16	-	-	-
+icon-titleRedo-over	720	956	16	16	-	-	-
+icon-titleSave	738	963	16	16	-	-	-
+icon-titleSave-over	756	963	16	16	-	-	-
+icon-titleUndo	774	963	16	16	-	-	-
+icon-titleUndo-over	792	963	16	16	-	-	-
+icon-translate	850	790	19	19	-	-	-
+icon-unpack	810	963	16	16	-	-	-
+icon-unpack-disabled	828	980	16	16	-	-	-
+icon-updateBindings	766	791	19	19	-	-	-
+icon-updateBindings-disabled	787	791	19	19	-	-	-
+icon-views	420	1001	16	13	-	-	0, 0, 16, 16
+icon-viewsMinimize	196	959	17	14	-	-	4, 3, 24, 21
+icon-volume	620	977	16	15	-	-	0, 0, 16, 16
+icon-weightAdd	846	980	16	16	-	-	-
+icon-weightDirect	0	923	16	16	-	-	-
+icon-weightRemove	18	923	16	16	-	-	-
+icon-weightReplace	36	923	16	16	-	-	-
+icon-weights-disabled	720	845	19	18	-	-	0, 0, 19, 19
+icon-welcomeNew	808	791	19	19	-	-	-
+icon-welcomeOpen	741	845	19	18	-	-	0, 0, 19, 19
+icon-windows	788	727	20	20	-	-	-
+icon-windowsLinux	766	401	51	26	-	-	-
+icon-x	841	370	24	24	-	-	-
+icon-zoom-fit	829	811	20	18	-	-	0, 1, 20, 20
+icon-zoom-magnifier	810	727	20	20	-	-	-
+iconSelectBox-blank	766	566	28	21	6, 17, 5, 10	6, 18, 0, 2	-
+iconSelectBox-closed	796	566	28	21	6, 17, 5, 10	6, 17, 0, 2	-
+selectBox-closed	796	612	28	21	6, 17, 5, 10	7, 17, 0, 2	-
+iconSelectBox-disabled	826	566	28	21	6, 17, 5, 10	6, 17, 0, 2	-
+iconSelectBox-open	766	589	28	21	6, 17, 5, 10	6, 17, 0, 2	-
+iconSelectBox-over	796	589	28	21	6, 17, 5, 10	6, 17, 0, 2	-
+iconSelectBoxDark-open	826	589	28	21	6, 17, 5, 10	6, 18, 0, 2	-
+iconSelectBoxDark-over	766	612	28	21	6, 17, 5, 10	6, 18, 0, 2	-
+label-axes	860	233	8	28	-	-	0, 20, 8, 65
+label-compensate	845	0	10	65	-	-	-
+label-options	860	109	10	43	-	-	0, 11, 10, 65
+label-skinning	860	61	10	46	-	-	0, 9, 10, 65
+label-tools	815	279	8	29	-	-	0, 17, 8, 65
+label-transform	857	0	8	59	-	-	0, 3, 8, 65
+line	867	0	3	21	0, 0, 9, 9	-	-
+logo	766	372	73	27	-	-	8, 0, 89, 29
+logoGlow	767	311	89	29	-	-	-
+radio-off	500	960	14	15	-	-	0, 0, 19, 17
+radio-on	72	923	16	16	-	-	0, 0, 19, 17
+radio-over	90	923	16	16	-	-	0, 0, 19, 17
+scrollpane-horiz-fade	723	1016	44	3	-	-	-
+tree-bgScrollFade	769	1016	44	3	-	-	-
+scrollpane-horiz-fade2	650	1021	11	3	0, 0, 0, 3	-	-
+scrollpane-horiz-fadeLight	828	1016	11	3	0, 0, 0, 3	-	-
+scrollpane-horiz-fadeDark	815	1016	11	3	0, 0, 0, 3	-	-
+scrollpane-horiz-fadeDarkLarge	857	61	1	31	-	-	-
+scrollpane-horiz-handle	525	994	30	12	4, 25, 7, 4	-	-
+scrollpane-horiz-handle-small	455	1009	11	12	4, 4, 7, 4	-	-
+scrollpane-horiz-handleWide	766	454	30	18	5, 24, 13, 4	-	-
+scrollpane-roundHoriz-handle	557	994	30	12	4, 25, 7, 4	-	-
+scrollpane-roundVert-handle	828	272	12	30	7, 4, 25, 4	-	-
+scrollpane-vert-fadeDark	714	869	3	11	0, 3, 0, 0	-	-
+scrollpane-vert-fadeLight	801	262	3	11	0, 3, 0, 0	-	-
+scrollpane-vert-handle	801	279	12	30	7, 4, 25, 4	-	-
+scrollpane-vert-handle-small	585	1008	12	11	7, 4, 4, 4	-	-
+scrollpane-vert-handleWide	853	200	14	31	9, 4, 25, 5	-	-
+selectBox-list	834	704	20	21	6, 13, 5, 13	6, 13, 6, 14	-
+selectBox-open	826	612	28	21	6, 17, 5, 10	7, 17, 0, 2	-
+selectBox-over	766	635	28	21	6, 17, 5, 10	7, 17, 0, 2	-
+slider-horiz-notrack-bg	766	429	30	23	6, 6, 7, 7	1, 2, -1, -1	-
+slider-horiz-notrack-knobBefore	864	295	6	19	5, 0, 9, 9	-	-
+slider-horiz-notrack-round-bg	819	401	31	23	7, 6, 9, 9	3, 2, -1, -1	-
+slider-horiz-tall-bg	819	426	31	23	4, 6, 7, 7	0, 1, -1, -1	-
+slider-horiz-tall-handle	864	316	6	17	0, 6, 8, 8	-	-
+slider-horiz-tall-knobBefore	862	497	8	19	2, 5, 7, 7	0, 1, -1, -1	-
+slider-progress-bg	468	1009	30	11	3, 3, 0, 11	0, 0, -1, -1	-
+slider-progress-knobBefore	599	1008	12	11	2, 2, 0, 11	0, 0, -1, -1	-
+slider-progress-knobBefore-fade	570	1008	13	11	6, 6, 0, 11	0, 0, -1, -1	-
+tab-center-checked	130	959	21	14	9, 9, 4, 7	9, 10, 0, 2	-
+tab-center-up	153	959	21	14	9, 9, 4, 7	9, 10, 0, 2	-
+tab-left-checked	148	975	16	14	4, 9, 4, 7	4, 10, 0, 2	-
+tab-left-up	166	975	16	14	4, 9, 4, 7	4, 10, 0, 2	-
+tab-straight	251	959	11	14	4, 4, 4, 7	4, 5, 0, 2	-
+textField-cursor	825	304	3	5	1, 1, 2, 2	-	-
+textField-round	789	658	21	21	5, 5, 5, 5	-1, -1, 0, 2	-
+textField-round-error	812	658	21	21	5, 5, 5, 5	-1, -1, 0, 2	-
+textField-round-focus	835	658	21	21	8, 8, 9, 8	5, 5, 0, 2	-
+textField-round-left	766	681	21	21	5, 4, 5, 5	6, 4, 0, 2	-
+textField-round-left-focus	789	681	21	21	7, 4, 9, 8	6, 4, 0, 2	-
+textField-round-left-open	812	681	21	21	5, 4, 5, 5	6, 4, 0, 2	-
+textField-round-left-open-focus	835	681	21	21	7, 4, 9, 8	6, 4, 0, 2	-
+textField-round-right	766	704	21	21	4, 5, 5, 5	4, 6, 0, 2	-
+textField-round-right-focus	789	704	21	21	5, 7, 7, 7	4, 6, 0, 2	-
+textField-square	857	272	13	21	4, 6, 5, 5	4, 6, 0, 2	-
+textField-square-focus	856	566	13	21	4, 6, 5, 5	4, 6, 0, 2	-
+tree-bg	383	825	117	34	108, 4, 23, 4	-	-
+tree-collapse	853	747	16	18	-	-	7, 5, 28, 36
+tree-drag	813	176	9	14	-	-	-
+tree-expand	843	851	16	18	-	-	7, 5, 28, 36
+tree-plus	714	1009	7	8	-	-	1, 0, 8, 8
+tree-separator-left	855	303	6	6	4, 1, 0, 6	-	-
+tree-separator-right	813	192	6	6	1, 4, 0, 6	-	-
+white	841	396	3	3	-	-	-
+zoom-bg	824	0	19	94	0, 0, 0, 0	-1, -1, 9, 4	-
+zoom-handle	665	1009	11	11	-	-	-
+zoom-horiz-bg	366	986	42	13	20, 20, 0, 13	15, 15, -1, -1	-

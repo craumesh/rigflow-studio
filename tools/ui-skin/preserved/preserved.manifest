@@ -1,0 +1,75 @@
+font-noto-22	2	2	765	315	-	-	0, 709, 768, 1024
+font-noto-15	2	319	381	310	-	-	0, 714, 384, 1024
+font-noto-15-noshadow	385	319	381	258	-	-	0, 766, 384, 1024
+font-noto-13	2	631	381	246	-	-	0, 778, 384, 1024
+font-noto-13-noshadow	385	631	381	200	-	-	0, 824, 384, 1024
+cursor-pan	768	631	44	44	-	-	-
+cursor-zoom	814	631	10	44	-	-	17, 0, 44, 44
+colorchooser-squares	826	631	32	32	-	-	-
+cursor-pieWeight	860	631	13	29	-	-	1, 0, 15, 29
+font-noto-22-mode	2	879	216	23	-	-	0, 1001, 768, 1024
+line	220	879	3	21	0, 0, 9, 9	-	-
+cursor-meshLoopSelect	225	879	19	19	-	-	-
+cursor-translate	246	879	19	19	-	-	-
+cursor-createTool-draw	267	879	17	17	-	-	1, 0, 19, 19
+font-noto-13-sc	286	879	70	17	-	-	0, 1007, 384, 1024
+font-noto-13-tc	358	879	71	17	-	-	0, 1007, 384, 1024
+bone-arrowDown	431	879	16	16	-	-	-
+bone-arrowLeft	449	879	16	16	-	-	-
+bone-arrowRight	467	879	16	16	-	-	-
+bone-arrowUp	485	879	16	16	-	-	-
+bone-arrowUpDown	503	879	12	16	-	-	2, 0, 16, 16
+bone-arrows	517	879	16	16	-	-	-
+bone-arrowsB	535	879	16	16	-	-	-
+bone-asterisk	553	879	16	16	-	-	-
+bone-chevron	571	879	16	16	-	-	-
+bone-circle	589	879	16	16	-	-	-
+bone-diamond	607	879	16	16	-	-	-
+bone-fire	625	879	14	16	-	-	1, 0, 16, 16
+bone-foot	641	879	12	16	-	-	1, 0, 16, 16
+bone-footLeft	655	879	12	16	-	-	1, 0, 16, 16
+bone-footRight	669	879	12	16	-	-	2, 0, 16, 16
+bone-gear	683	879	16	16	-	-	-
+bone-handLeft	701	879	14	16	-	-	1, 0, 16, 16
+bone-handRight	717	879	15	16	-	-	0, 0, 16, 16
+bone-ik	734	879	16	16	-	-	-
+bone-particles	752	879	15	16	-	-	0, 0, 16, 16
+bone-romanI	769	879	7	16	-	-	4, 0, 16, 16
+bone-romanII	778	879	9	16	-	-	3, 0, 16, 16
+bone-romanIII	789	879	11	16	-	-	2, 0, 16, 16
+bone-romanIV	802	879	13	16	-	-	2, 0, 16, 16
+bone-romanIX	817	879	13	16	-	-	1, 0, 16, 16
+bone-romanV	832	879	11	16	-	-	2, 0, 16, 16
+bone-romanVI	845	879	13	16	-	-	1, 0, 16, 16
+bone-romanVII	860	879	15	16	-	-	0, 0, 16, 16
+bone-romanVIII	877	879	16	16	-	-	-
+bone-romanX	895	879	11	16	-	-	2, 0, 16, 16
+bone-rotate	908	879	16	16	-	-	-
+bone-shield	926	879	14	16	-	-	1, 0, 16, 16
+bone-spiral	942	879	16	16	-	-	-
+bone-square	960	879	16	16	-	-	-
+bone-star	978	879	16	16	-	-	-
+bone-sword	996	879	16	16	-	-	-
+bone-warning	2	904	16	16	-	-	-
+bone-diamondB	20	904	16	15	-	-	0, 0, 16, 16
+bone-speechBubble	38	904	16	15	-	-	0, 0, 16, 16
+cursor-circle	56	904	15	15	-	-	2, 2, 19, 19
+envelope	73	904	20	15	-	-	-
+font-noto-13-ja	95	904	41	15	-	-	0, 1009, 384, 1024
+font-noto-13-kr	138	904	40	15	-	-	0, 1009, 384, 1024
+bone-T	180	904	16	14	-	-	0, 1, 16, 16
+bone-gun	198	904	16	13	-	-	0, 1, 16, 16
+bone-muzzleFlash	216	904	16	13	-	-	0, 1, 16, 16
+bone-triangle	234	904	16	13	-	-	0, 2, 16, 16
+cursor-plus	252	904	13	13	-	-	3, 3, 19, 19
+bone-arrowLeftRight	267	904	16	12	-	-	0, 2, 16, 16
+bone-eye	285	904	16	12	-	-	0, 2, 16, 16
+envelope-fold	303	904	20	12	-	-	-
+colorchooser-x	325	904	11	11	-	-	3, 3, 17, 17
+cursor-pick	338	904	29	11	-	-	-
+bone-mouth	369	904	16	10	-	-	0, 3, 16, 16
+envelope-dot	387	904	9	9	-	-	-
+envelope-fold-inside	398	904	20	9	-	-	-
+envelope-unopened-foldLines	420	904	16	9	-	-	-
+cursor-minus	438	904	13	7	-	-	3, 6, 19, 19
+bone-straightLine	453	904	16	6	-	-	0, 5, 16, 16

@@ -1,0 +1,7 @@
+# Known results of ./build.sh regress: a SKIP or FAIL listed here is not a new skip or a new failure.
+# Line format: SKIP <kind>:<SimpleClass>.<method> <reason>   or   FAIL <kind>:<SimpleClass>.<method> <reason>
+# The kind is the one of the run (unit, gui, smoke, dist): the same test of another kind is not covered by the line.
+# PerfBaselineGuiTest is never run by regress and is not listed.
+SKIP smoke:DistSmokeTest.a_consoleScriptRunsCommandLineMode the distribution folder is given only by dist-smoke
+SKIP smoke:DistSmokeTest.b_windowScriptStartsTheEditor the distribution folder is given only by dist-smoke
+SKIP smoke:DistSmokeTest.c_copiedRuntimeMapsCdsArchive the distribution folder is given only by dist-smoke

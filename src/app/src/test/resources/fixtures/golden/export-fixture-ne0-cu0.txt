@@ -1,0 +1,22 @@
+== json error
+none
+== json warnings
+
+== json model after the export
+bones: root#0<- hip#1<root spine#2<hip arm_upper#3<spine arm_lower#4<arm_upper 손목#5<arm_lower ik_target#6<root tail1#7<hip tail2#8<tail1 follower#9<root skin_bone#10<hip
+ik: arm-ik
+transform: follow
+path: tail-path
+draw order walk @12.0: body_slot+2
+draw order walk @21.0:
+== rfb error
+none
+== rfb warnings
+
+== rfb model after the export
+bones: root#0<- hip#1<root spine#2<hip arm_upper#3<spine arm_lower#4<arm_upper 손목#5<arm_lower ik_target#6<root tail1#7<hip tail2#8<tail1 follower#9<root skin_bone#10<hip
+ik: arm-ik
+transform: follow
+path: tail-path
+draw order walk @12.0: body_slot+2
+draw order walk @21.0:

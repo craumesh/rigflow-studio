@@ -1,0 +1,250 @@
+name: Windows Regression
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      regress_args:
+        description: Arguments passed to ./build.sh regress
+        required: false
+        default: '--kind unit,smoke,dist --no-screen'
+        type: string
+      run_gui:
+        description: Also run best-effort screen/GUI tests
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  windows-regress:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      GALLIUM_DRIVER: llvmpipe
+      LP_NUM_THREADS: '2'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Install Mesa3D (pal1000 26.3.1 system-wide OpenGL ICD)
+        shell: bash
+        run: |
+          set -euo pipefail
+          MESA_ARCHIVE="mesa3d-26.3.1-release-msvc.7z"
+          MESA_URL="https://github.com/pal1000/mesa-dist-win/releases/download/26.3.1/${MESA_ARCHIVE}"
+          MESA_SHA256="64e84cf13d67dd354640bf443ed0445e6a83afd06a5729f0750b3744d633b3f1"
+          MESA_DIR="$(cygpath -u "$RUNNER_TEMP")/mesa"
+          mkdir -p "$MESA_DIR/dist"
+          curl -fsSL --retry 3 -o "$MESA_DIR/$MESA_ARCHIVE" "$MESA_URL"
+          echo "${MESA_SHA256}  ${MESA_DIR}/${MESA_ARCHIVE}" | sha256sum -c -
+          SEVENZ="$(command -v 7z || echo '/c/Program Files/7-Zip/7z.exe')"
+          "$SEVENZ" x -y "-o$MESA_DIR/dist" "$MESA_DIR/$MESA_ARCHIVE" > /dev/null
+          ls -lh "$MESA_DIR/dist/x64"
+
+          if [ -f "$MESA_DIR/dist/x64/libgallium_wgl.dll" ]; then
+            cp -f "$MESA_DIR/dist/x64/libgallium_wgl.dll" /c/Windows/System32/mesadrv.dll
+          else
+            cp -f "$MESA_DIR/dist/x64/opengl32.dll" /c/Windows/System32/mesadrv.dll
+          fi
+          [ -f "$MESA_DIR/dist/x64/libglapi.dll" ] && cp -f "$MESA_DIR/dist/x64/libglapi.dll" /c/Windows/System32/
+          [ -f "$MESA_DIR/dist/x64/dxil.dll" ] && cp -f "$MESA_DIR/dist/x64/dxil.dll" /c/Windows/System32/
+
+          KEY='HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\OpenGLDrivers\MSOGL'
+          MSYS_NO_PATHCONV=1 reg add "$KEY" /v DLL /t REG_SZ /d mesadrv.dll /f
+          MSYS_NO_PATHCONV=1 reg add "$KEY" /v DriverVersion /t REG_DWORD /d 1 /f
+          MSYS_NO_PATHCONV=1 reg add "$KEY" /v Flags /t REG_DWORD /d 1 /f
+          MSYS_NO_PATHCONV=1 reg add "$KEY" /v Version /t REG_DWORD /d 2 /f
+          MSYS_NO_PATHCONV=1 reg query "$KEY"
+          ls -d "/c/Program Files/WindowsApps/Microsoft.D3DMappingLayers"* 2>/dev/null || echo "No Microsoft.D3DMappingLayers found"
+
+      - name: Build launcher, app, and distribution bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          sed -i 's/\r$//' build.sh
+          JAVA_BIN="$(cygpath -u "$JAVA_HOME")/bin"
+          export JAVAC="$JAVA_BIN/javac"
+          export JAR="$JAVA_BIN/jar"
+          ./build.sh dist
+
+      - name: Verify OpenGL context (Mesa3D llvmpipe)
+        id: gl-probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          JAVA_BIN="$(cygpath -u "$JAVA_HOME")/bin"
+          MESA_X64="$(cygpath -u "$RUNNER_TEMP")/mesa/dist/x64"
+          PROBE_DIR="$(cygpath -u "$RUNNER_TEMP")/gl-probe"
+          mkdir -p "$PROBE_DIR"
+          cat > "$PROBE_DIR/GlProbe.java" << 'EOF'
+          import org.lwjgl.glfw.GLFW;
+          import org.lwjgl.glfw.GLFWErrorCallback;
+          import org.lwjgl.opengl.GL;
+          import org.lwjgl.opengl.GL11;
+
+          public final class GlProbe {
+              public static void main(String[] args) {
+                  boolean useAwt = args.length == 0 || !"--no-awt".equals(args[0]);
+                  if (useAwt) {
+                      int dpi = java.awt.Toolkit.getDefaultToolkit().getScreenResolution();
+                      System.out.println("AWT DPI: " + dpi);
+                  }
+                  GLFWErrorCallback.createPrint(System.out).set();
+                  if (!GLFW.glfwInit()) throw new IllegalStateException("glfwInit failed");
+                  try {
+                      GLFW.glfwDefaultWindowHints();
+                      GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE, GLFW.GLFW_FALSE);
+                      long win = GLFW.glfwCreateWindow(640, 480, "GlProbe", 0L, 0L);
+                      if (win == 0L) throw new IllegalStateException("glfwCreateWindow failed");
+                      try {
+                          GLFW.glfwMakeContextCurrent(win);
+                          GL.createCapabilities();
+                          System.out.println("GL_VENDOR=" + GL11.glGetString(GL11.GL_VENDOR));
+                          System.out.println("GL_RENDERER=" + GL11.glGetString(GL11.GL_RENDERER));
+                          System.out.println("GL_VERSION=" + GL11.glGetString(GL11.GL_VERSION));
+                      } finally {
+                          GLFW.glfwDestroyWindow(win);
+                      }
+                  } finally {
+                      GLFW.glfwTerminate();
+                  }
+              }
+          }
+          EOF
+
+          PROBE_WIN="$(cygpath -m "$PROBE_DIR")"
+          JAR_WIN="$(cygpath -m "$PWD/build/libs/rigflow.jar")"
+          "$JAVA_BIN/javac" -encoding UTF-8 -cp "$JAR_WIN" -d "$PROBE_WIN" "$PROBE_WIN/GlProbe.java"
+
+          run_probe() {
+            local label="$1" java_exe="$2" extra="${3:-}"
+            echo "=== GlProbe ($label${extra:+ $extra}) ==="
+            "$java_exe" --enable-native-access=ALL-UNNAMED -Dorg.lwjgl.system.memoryBackend=ffm \
+              -cp "${PROBE_WIN};${JAR_WIN}" GlProbe $extra
+          }
+
+          if run_probe "system-wide ICD / JDK25" "$JAVA_BIN/java" && run_probe "system-wide ICD / dist" "$PWD/build/dist/RigFlow/runtime/bin/java.exe"; then
+            echo "System-wide Mesa3D ICD verified."
+            exit 0
+          fi
+
+          echo "=== System-wide ICD failed; diagnostics ==="
+          MSYS_NO_PATHCONV=1 reg query 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\OpenGLDrivers' /s || true
+          powershell -NoProfile -Command "Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion,Status | Format-Table -AutoSize" || true
+
+          KEY='HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\OpenGLDrivers\MSOGL'
+          MSYS_NO_PATHCONV=1 reg delete "$KEY" /f || true
+          rm -f /c/Windows/System32/mesadrv.dll
+
+          echo "=== Trying per-app Mesa3D fallback ==="
+          for target in "$JAVA_BIN" "$PWD/build/dist/RigFlow/runtime/bin"; do
+            cp -f "$MESA_X64/opengl32.dll" "$target/"
+            [ -f "$MESA_X64/libgallium_wgl.dll" ] && cp -f "$MESA_X64/libgallium_wgl.dll" "$target/"
+            [ -f "$MESA_X64/libglapi.dll" ] && cp -f "$MESA_X64/libglapi.dll" "$target/"
+            [ -f "$MESA_X64/dxil.dll" ] && cp -f "$MESA_X64/dxil.dll" "$target/"
+          done
+
+          if run_probe "per-app / JDK25" "$JAVA_BIN/java" && run_probe "per-app / dist" "$PWD/build/dist/RigFlow/runtime/bin/java.exe"; then
+            echo "Per-app Mesa3D fallback verified."
+            exit 0
+          fi
+
+          run_probe "per-app / JDK25" "$JAVA_BIN/java" "--no-awt" || true
+          exit 1
+
+      - name: Run Windows unit, smoke, and dist regression tests (headless)
+        shell: bash
+        env:
+          REGRESS_ARGS: ${{ inputs.regress_args || '--kind unit,smoke,dist --no-screen' }}
+        run: |
+          set -euo pipefail
+          JAVA_BIN="$(cygpath -u "$JAVA_HOME")/bin"
+          export JAVAC="$JAVA_BIN/javac"
+          export JAR="$JAVA_BIN/jar"
+          ./build.sh regress --no-build $REGRESS_ARGS
+
+      - name: Run Windows screen smoke tests (Mesa3D OpenGL)
+        if: ${{ !cancelled() && steps.gl-probe.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_gui) }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          JAVA_BIN="$(cygpath -u "$JAVA_HOME")/bin"
+          export JAVAC="$JAVA_BIN/javac"
+          export JAR="$JAVA_BIN/jar"
+          ./build.sh regress --no-build --kind smoke,dist --class LauncherSmokeTest,CliImageExportSmokeTest,DistSmokeTest
+
+      - name: Run Windows GUI regression tests (Mesa3D OpenGL)
+        if: ${{ !cancelled() && steps.gl-probe.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_gui) }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          JAVA_BIN="$(cygpath -u "$JAVA_HOME")/bin"
+          export JAVAC="$JAVA_BIN/javac"
+          export JAR="$JAVA_BIN/jar"
+          ./build.sh regress --no-build --kind gui --no-screen --jobs 2
+
+      - name: Run NativeFileDialogGuiTest (Mesa3D OpenGL)
+        if: ${{ !cancelled() && steps.gl-probe.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_gui) }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          JAVA_BIN="$(cygpath -u "$JAVA_HOME")/bin"
+          export JAVAC="$JAVA_BIN/javac"
+          export JAR="$JAVA_BIN/jar"
+          ./build.sh regress --no-build --kind gui --class NativeFileDialogGuiTest --jobs 1
+
+      - name: Print all regression summaries and failure details
+        if: always()
+        shell: bash
+        run: |
+          for run_dir in build/regression/*/; do
+            [ -d "$run_dir" ] || continue
+            echo "=== Regression Summary (${run_dir}) ==="
+            if [ -f "${run_dir}summary.txt" ]; then
+              cat "${run_dir}summary.txt"
+            else
+              echo "(no summary.txt)"
+            fi
+            shown=0
+            for res in "${run_dir}"*/results.txt; do
+              [ -f "$res" ] || continue
+              if grep -qE '^(FAIL|TIMEOUT|ERROR)' "$res"; then
+                unit_dir="$(dirname "$res")"
+                echo "=== Non-PASS results: $res ==="
+                grep -E '^(FAIL|TIMEOUT|ERROR|SKIP)' "$res" || true
+                if [ -f "$unit_dir/out.log" ]; then
+                  echo "=== Tail of $unit_dir/out.log ==="
+                  tail -n 80 "$unit_dir/out.log"
+                fi
+                shown=$((shown + 1))
+                if [ "$shown" -ge 6 ]; then
+                  break
+                fi
+              fi
+            done
+          done
+
+      - name: Upload regression logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-regression-logs
+          path: |
+            build/regression/
+            build/logs/
+          if-no-files-found: ignore

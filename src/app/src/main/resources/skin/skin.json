@@ -1,0 +1,450 @@
+{
+com.badlogic.gdx.graphics.Color: {
+	white: { hex: "f1f5f9ff" },
+	pureWhite: { r: 1, g: 1, b: 1 },
+	black: { hex: "0e1014ff" },
+	disabledText: { hex: "475569ff" },
+	selection: { r: 0.231, g: 0.510, b: 0.965, a: 0.24 },
+	down: { hex: "3b82f6ff" },
+	over: { r: 1, g: 1, b: 1, a: 0.08 },
+	title: { hex: "38bdf8ff" },
+	lightGray: { hex: "cbd5e1ff" },
+	gray: { hex: "94a3b8ff" },
+	darkGray: { hex: "64748bff" },
+	modeIcon: { hex: "38bdf8ff" },
+	modeIconOver: { hex: "7dd3fcff" },
+	modeText: { r: 0.945, g: 0.961, b: 0.976, a: 0.65 },
+	modeTextOver: { hex: "38bdf8ff" },
+	viewportControls: { hex: "94a3b8ff" },
+	brightOrange: { hex: "f97316ff" },
+	brightGreen: { hex: "22c55eff" },
+	yellow: { hex: "facc15ff" },
+	skyBlue: { hex: "38bdf8ff" },
+	brown: { hex: "92754fff" },
+	editable: { hex: "f8fafcff" },
+	accentSetup: { hex: "3b82f6ff" },
+	accentAnimate: { hex: "f97316ff" },
+	accentCyan: { hex: "38bdf8ff" },
+	accentGreen: { hex: "22c55eff" },
+	accentAmber: { hex: "f59e0bff" },
+	accentRed: { hex: "ef4444ff" },
+	surfaceBase: { hex: "0e1014ff" },
+	surfaceHeader: { hex: "111318ff" },
+	surfacePanel: { hex: "15181fff" },
+	surfaceCard: { hex: "161920ff" },
+	surfaceInput: { hex: "0f1116ff" },
+	borderSubtle: { hex: "1f2430ff" },
+	borderDefault: { hex: "262c3aff" },
+	borderControl: { hex: "2d3445ff" },
+	textPrimary: { hex: "f1f5f9ff" },
+	textMuted: { hex: "64748bff" },
+},
+com.badlogic.gdx.scenes.scene2d.ui.Skin$TintedDrawable: {
+	selection: { name: white, color: selection },
+	selection-round: { name: bg-white, color: selection },
+	down: { name: white, color: down },
+	down-round: { name: bg-white, color: { r: 0.231, g: 0.510, b: 0.965, a: 0.42 } },
+	over: { name: white, color: over },
+	over-round: { name: bg-white, color: over },
+	dialogDim: { name: bg-dim, color: { r: 0.035, g: 0.043, b: 0.059, a: 0.68 } },
+	key-up: { name: icon-key, color: { hex: "cbd5e1ff" } },
+	key-disabled: { name: icon-key, color: { hex: "475569ff" } },
+	dopesheet-plus-disabled: { name: dopesheet-plus, color: { hex: "475569ff" } },
+	dopesheet-minus-disabled: { name: dopesheet-minus, color: { hex: "475569ff" } },
+	icon-zoom-magnifier: { name: icon-zoom-magnifier, color: viewportControls },
+	icon-zoom-magnifier-over: { name: icon-zoom-magnifier, color: pureWhite },
+	icon-zoom-fit: { name: icon-zoom-fit, color: viewportControls },
+	icon-zoom-fit-over: { name: icon-zoom-fit, color: pureWhite },
+	icon-rulers: { name: icon-rulers, color: viewportControls },
+	icon-rulers-over: { name: icon-rulers, color: pureWhite },
+	icon-refresh: { name: icon-refresh, color: { hex: "22c55eff" } },
+	button-setup-up: { name: button-setup, color: modeText },
+	button-setup-over: { name: button-setup, color: modeIconOver },
+	button-animate-up: { name: button-animate, color: modeText },
+	button-animate-over: { name: button-animate, color: modeIconOver },
+	zoom-handle-up: { name: zoom-handle, color: viewportControls },
+	zoom-handle-over: { name: zoom-handle, color: pureWhite },
+	icon-imageRoot: { name: icon-imageRoot, color: yellow },
+	icon-folder: { name: icon-folder, color: yellow },
+	treeMinus: { name: tree-minus, color: { r: 0.80, g: 0.84, b: 0.90, a: 0.45 } },
+	treeMinusOver: { name: tree-minus, color: pureWhite },
+	treePlus: { name: tree-plus, color: { r: 0.80, g: 0.84, b: 0.90, a: 0.45 } },
+	treePlusOver: { name: tree-plus, color: pureWhite },
+	collapse: { name: tree-minus, color: { r: 0.80, g: 0.84, b: 0.90, a: 0.55 } },
+	collapse-over: { name: tree-minus, color: pureWhite },
+	expand: { name: tree-plus, color: { r: 0.80, g: 0.84, b: 0.90, a: 0.55 } },
+	expand-over: { name: tree-plus, color: pureWhite },
+	dialog-close-up: { name: icon-dialogClose, color: darkGray },
+	dialog-close-over: { name: icon-dialogClose, color: pureWhite },
+	dialog-close-down: { name: icon-dialogClose, color: accentRed },
+	icon-rotate: { name: icon-rotate, color: { hex: "22c55eff" } },
+	icon-translate: { name: icon-translate, color: { hex: "38bdf8ff" } },
+	icon-scale: { name: icon-scale, color: { hex: "ef4444ff" } },
+	icon-poseBones: { name: icon-poseBones, color: { hex: "22c55eff" } },
+	button-paneNewAnimation-up: { name: button-paneNewAnimation, color: { hex: "64748bff" } },
+	button-paneNewAnimation-down: { name: button-paneNewAnimation, color: { hex: "38bdf8ff" } },
+	button-paneNewSkin-up: { name: button-paneNewSkin, color: { hex: "64748bff" } },
+	button-paneNewSkin-down: { name: button-paneNewSkin, color: { hex: "38bdf8ff" } },
+	button-paneSettings-up: { name: button-paneSettings, color: { hex: "64748bff" } },
+	button-paneSettings-down: { name: button-paneSettings, color: { hex: "38bdf8ff" } },
+	iconSelectBox-blank-disabled: { name: iconSelectBox-blank, color: { hex: "64748b66" } },
+	icon-constraintIK-colored: { name: icon-constraintIK, color: { hex: "f97316ff" } },
+	icon-path-colored: { name: icon-path, color: { hex: "f59e0bff" } },
+	icon-point-colored: { name: icon-point, color: { hex: "facc15ff" } },
+	icon-constraintPath-colored: { name: icon-constraintPath, color: { hex: "f59e0bff" } },
+	icon-boundingBox-colored: { name: icon-boundingBox, color: { hex: "22c55eff" } },
+	icon-clipping-colored: { name: icon-clipping, color: { hex: "ef4444ff" } },
+	icon-constraintTransform-colored: { name: icon-constraintTransform, color: { hex: "a3e635ff" } },
+	bg-treeSearchHighlight: { name: bg-treeSearchHighlight, color: { hex: "1e3a5fff" } },
+	bg-treeHighlight: { name: bg-treeHighlight, color: { hex: "1e3a5fff" } },
+	scrollpane-roundHoriz-handle-dim: { name: scrollpane-roundHoriz-handle, color: { hex: "94a3b855" } },
+	scrollpane-roundVert-handle-dim: { name: scrollpane-roundVert-handle, color: { hex: "94a3b855" } },
+	icon-welcomeOpen-down: { name: icon-welcomeOpen, color: down },
+	icon-welcomeNew-down: { name: icon-welcomeNew, color: down },
+	icon-new: { name: icon-new, color: { hex: "38bdf8ff" } },
+	icon-new-disabled: { name: icon-new, color: { hex: "475569ff" } },
+	icon-newGray: { name: icon-new, color: { hex: "94a3b8ff" } },
+	icon-newGray-over: { name: icon-new, color: { hex: "f8fafcff" } },
+	icon-arrowRight-large-down: { name: icon-arrowRight-large, color: down },
+	icon-search-next-disabled: { name: icon-search-next, color: { hex: "475569ff" } },
+	icon-search-prev-disabled: { name: icon-search-prev, color: { hex: "475569ff" } },
+	icon-log-disabled: { name: icon-log, color: { hex: "64748b66" } },
+	slider-horiz-notrack-knobBefore-disabled: { name: slider-horiz-notrack-knobBefore, color: { hex: "47556980" } },
+	slider-horiz-tall-knobBefore-disabled: { name: slider-horiz-tall-knobBefore, color: { hex: "47556980" } },
+	slider-horiz-tall-handle: { name: slider-horiz-tall-handle, color: { hex: "f1f5f9ff" } },
+	slider-horiz-tall-handle-disabled: { name: slider-horiz-tall-handle, color: { hex: "475569ff" } },
+},
+com.badlogic.gdx.scenes.scene2d.ui.TextButton$TextButtonStyle: {
+	default: {
+		up: button-default-up, down: button-default-down, over: button-default-over, disabled: button-default-disabled,
+		font: default, fontColor: white, disabledFontColor: disabledText, pressedOffsetY: -1
+	},
+	toggle: {
+		up: button-default-up, down: button-default-down, over: button-default-over, disabled: button-default-disabled, checked: button-default-checked,
+		font: default, fontColor: white, disabledFontColor: disabledText, pressedOffsetY: -1
+	},
+	primary: {
+		up: button-primary-up, down: button-primary-down, over: button-primary-over, disabled: button-primary-disabled,
+		font: default, fontColor: pureWhite, disabledFontColor: disabledText, pressedOffsetY: -1
+	},
+	ghost: {
+		up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, checked: button-ghost-checked,
+		font: default, fontColor: lightGray, overFontColor: pureWhite, checkedFontColor: pureWhite, disabledFontColor: disabledText, pressedOffsetY: -1
+	},
+	ghostAction: {
+		up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up,
+		font: default, fontColor: lightGray, overFontColor: pureWhite, disabledFontColor: disabledText, pressedOffsetY: -1
+	},
+	danger: {
+		up: button-danger-up, down: button-danger-down, over: button-danger-over, disabled: button-default-disabled,
+		font: default, fontColor: pureWhite, disabledFontColor: disabledText, pressedOffsetY: -1
+	},
+	blankTitle: {
+		font: title, fontColor: white, downFontColor: down, overFontColor: pureWhite, disabledFontColor: disabledText, pressedOffsetY: -1
+	},
+	left: {
+		up: button-left-up, down: button-left-down, over: button-left-over, disabled: button-left-disabled,
+		font: default, fontColor: white, disabledFontColor: disabledText, pressedOffsetY: -1
+	},
+	right: {
+		up: button-right-up, down: button-right-down, over: button-right-over, disabled: button-right-disabled,
+		font: default, fontColor: white, disabledFontColor: disabledText, pressedOffsetY: -1
+	},
+	leftToggle: {
+		up: button-left-up, down: button-left-down, over: button-left-over, disabled: button-left-disabled, checked: button-left-checked,
+		font: default, fontColor: white, disabledFontColor: disabledText, pressedOffsetY: -1
+	},
+	rightToggle: {
+		up: button-right-up, down: button-right-down, over: button-right-over, disabled: button-right-disabled, checked: button-right-checked,
+		font: default, fontColor: white, disabledFontColor: disabledText, pressedOffsetY: -1
+	},
+	mainMenu: { font: default, fontColor: white, disabledFontColor: disabledText, over: selection-round, down: down-round },
+	paneMenu: { font: default, fontColor: white, disabledFontColor: disabledText, over: selection-round, down: down-round },
+	labelLeft: { up: bg-labelLeft, font: default, fontColor: gray, overFontColor: lightGray, checkedFontColor: white, downFontColor: white, pressedOffsetY: -1 },
+},
+com.badlogic.gdx.scenes.scene2d.ui.ImageButton$ImageButtonStyle: {
+	default: { up: button-default-up, down: button-default-down, over: button-default-over, disabled: button-default-disabled, pressedOffsetY: -1 },
+	toggle: { up: button-default-up, down: button-default-down, over: button-default-over, disabled: button-default-disabled, checked: button-default-checked, pressedOffsetY: -1 },
+	blank: { up: button-default-blank, pressedOffsetY: -1 },
+	ghost: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, checked: button-ghost-checked, pressedOffsetY: -1 },
+	ghostAction: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, pressedOffsetY: -1 },
+	railTool: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, checked: button-rail-checked, pressedOffsetY: -1 },
+	railToggle: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, checked: button-ghost-checked, pressedOffsetY: -1 },
+	hover: { up: button-default-blank, down: button-default-down, over: button-default-over, pressedOffsetY: -1 },
+	hoverDark: { down: button-default-down, over: bg-group, disabled: button-default-blank, pressedOffsetY: -1 },
+	hoverToggle: { up: button-default-blank, down: button-default-down, over: button-default-over, checked: button-default-checked, pressedOffsetY: -1 },
+	left: { up: button-left-up, down: button-left-down, over: button-left-over, disabled: button-left-disabled, pressedOffsetY: -1 },
+	right: { up: button-right-up, down: button-right-down, over: button-right-over, disabled: button-right-disabled, pressedOffsetY: -1 },
+	center: { up: button-center-up, down: button-center-down, over: button-center-over, disabled: button-center-disabled, pressedOffsetY: -1 },
+	leftToggle: { up: button-left-up, down: button-left-down, over: button-left-over, disabled: button-left-disabled, checked: button-left-checked, pressedOffsetY: -1 },
+	rightToggle: { up: button-right-up, down: button-right-down, over: button-right-over, disabled: button-right-disabled, checked: button-right-checked, pressedOffsetY: -1 },
+	boneIcon: { up: button-default-up, down: button-default-down, over: button-default-over, disabled: button-blank, checked: button-default-checked, pressedOffsetY: -1 },
+	boneIconPopup: { up: button-blank, down: button-default-down, over: button-default-over, checked: button-default-checked, pressedOffsetY: -1 },
+	viewsMinimize: { imageUp: icon-viewsMinimize, down: button-default-down, disabled: button-default-blank, over: bg-group, pressedOffsetY: -1 },
+	newAnimation: { imageUp: button-paneNewAnimation-up, imageOver: button-paneNewAnimation, imageDown: button-paneNewAnimation-down, pressedOffsetY: -1 },
+	newSkin: { imageUp: button-paneNewSkin-up, imageOver: button-paneNewSkin, imageDown: button-paneNewSkin-down, pressedOffsetY: -1 },
+	paneSettings: { imageUp: button-paneSettings-up, imageOver: button-paneSettings, imageDown: button-paneSettings-down, pressedOffsetY: -1 },
+	paneSettingsToggle: { imageUp: button-paneSettings-up, imageOver: button-paneSettings, imageDown: button-paneSettings-down, imageChecked: button-paneSettings-down, pressedOffsetY: -1 },
+	paneMenu: { imageUp: button-paneMenu-up, imageDown: button-paneMenu-down, imageChecked: button-paneMenu-down, imageOver: button-paneMenu-over },
+	keySet: { up: button-keySet-up, down: button-keySet-down, over: button-keySet-over, disabled: button-key-disabled, imageUp: key-up, imageDisabled: key-disabled, pressedOffsetY: -1 },
+	keyNone: { up: button-keyNone-up, down: button-keyNone-down, over: button-keyNone-over, disabled: button-key-disabled, imageUp: key-up, imageDisabled: key-disabled, pressedOffsetY: -1 },
+	keyEdit: { up: button-keyEdit-up, down: button-keyEdit-down, over: button-keyEdit-over, disabled: button-key-disabled, imageUp: key-up, imageDisabled: key-disabled, pressedOffsetY: -1 },
+	keyLeftSet: { up: button-keyLeftSet-up, down: button-keyLeftSet-down, over: button-keyLeftSet-over, disabled: button-keyLeft-disabled, imageUp: key-up, imageDisabled: key-disabled, pressedOffsetY: -1 },
+	keyLeftNone: { up: button-keyLeftNone-up, down: button-keyLeftNone-down, over: button-keyLeftNone-over, disabled: button-keyLeft-disabled, imageUp: key-up, imageDisabled: key-disabled, pressedOffsetY: -1 },
+	keyLeftEdit: { up: button-keyLeftEdit-up, down: button-keyLeftEdit-down, over: button-keyLeftEdit-over, disabled: button-keyLeft-disabled, imageUp: key-up, imageDisabled: key-disabled, pressedOffsetY: -1 },
+	replace: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, imageUp: icon-replace, pressedOffsetY: -1 },
+	help: { up: button-default-up, down: button-default-down, over: button-default-over, imageUp: icon-help, pressedOffsetY: -1 },
+	plus: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, imageUp: dopesheet-plus, pressedOffsetY: -1, disabled: button-ghost-up, imageDisabled: dopesheet-plus-disabled },
+	minus: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, imageUp: dopesheet-minus, pressedOffsetY: -1, disabled: button-ghost-up, imageDisabled: dopesheet-minus-disabled },
+	bonesToggle: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, checked: button-ghost-checked, imageUp: icon-bone, pressedOffsetY: -1 },
+	slotsToggle: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, checked: button-ghost-checked, imageUp: icon-slot, pressedOffsetY: -1 },
+	attachmentsToggle: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, checked: button-ghost-checked, imageUp: icon-attachment, pressedOffsetY: -1 },
+	animationsToggle: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, checked: button-ghost-checked, imageUp: icon-animation, pressedOffsetY: -1 },
+	lockToggle: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, checked: button-ghost-checked, disabled: button-ghost-up, imageUp: icon-lock, imageDisabled: icon-lock-disabled, pressedOffsetY: -1 },
+	refresh: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, imageUp: icon-refresh, imageDisabled: icon-refresh-disabled, pressedOffsetY: -1 },
+	selectBones: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, imageUp: icon-selectBones, imageDisabled: icon-selectBones-disabled, pressedOffsetY: -1 },
+	selectBonesToggle: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, checked: button-ghost-checked, disabled: button-ghost-up, imageUp: icon-selectBones, imageDisabled: icon-selectBones-disabled, pressedOffsetY: -1 },
+	selectVerts: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, imageUp: icon-selectVerts, imageDisabled: icon-selectBones-disabled, pressedOffsetY: -1 },
+	keyCut: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, imageUp: icon-cut, imageDisabled: icon-cut-disabled, pressedOffsetY: -1 },
+	keyCopy: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, imageUp: icon-copy, imageDisabled: icon-copy-disabled, pressedOffsetY: -1 },
+	keyPaste: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, imageUp: icon-paste, imageDisabled: icon-paste-disabled, pressedOffsetY: -1 },
+	keyDelete: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, imageUp: icon-delete, imageDisabled: icon-delete-disabled, pressedOffsetY: -1 },
+	keyShift: { up: button-ghost-up, down: button-ghost-down, checked: button-ghost-checked, over: button-ghost-over, disabled: button-ghost-up, imageUp: icon-keyShift, pressedOffsetY: -1 },
+	curveLinear: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, checked: button-ghost-checked, disabled: button-ghost-up, imageUp: icon-curveLinear, imageDisabled: icon-curveLinear-disabled, pressedOffsetY: -1 },
+	curveBezier: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, checked: button-ghost-checked, disabled: button-ghost-up, imageUp: icon-curveBezier, imageDisabled: icon-curveBezier-disabled, pressedOffsetY: -1 },
+	curveStepped: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, checked: button-ghost-checked, disabled: button-ghost-up, imageUp: icon-curveStepped, imageDisabled: icon-curveStepped-disabled, pressedOffsetY: -1 },
+	delete: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, imageUp: icon-delete, imageDisabled: icon-delete-disabled, pressedOffsetY: -1 },
+	rename: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, imageUp: icon-rename, imageDisabled: icon-rename-disabled, pressedOffsetY: -1 },
+	duplicate: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, imageUp: icon-duplicate, imageDisabled: icon-duplicate-disabled, pressedOffsetY: -1 },
+	duplicate-linked: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, imageUp: icon-duplicate-linked, imageDisabled: icon-duplicate-linked-disabled, pressedOffsetY: -1 },
+	filter: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, checked: button-ghost-checked, imageUp: icon-filter, pressedOffsetY: -1 },
+	expand: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, imageUp: icon-expand, pressedOffsetY: -1 },
+	collapse: { up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, imageUp: icon-collapse, pressedOffsetY: -1 },
+},
+com.badlogic.gdx.scenes.scene2d.ui.ImageTextButton$ImageTextButtonStyle: {
+	default: {
+		up: button-default-up, down: button-default-down, over: button-default-over, disabled: button-default-disabled,
+		font: default, fontColor: white, disabledFontColor: disabledText, pressedOffsetY: -1
+	},
+	toggle: {
+		up: button-default-up, down: button-default-down, over: button-default-over, disabled: button-default-disabled, checked: button-default-checked,
+		font: default, fontColor: white, disabledFontColor: disabledText, pressedOffsetY: -1
+	},
+	primary: {
+		up: button-primary-up, down: button-primary-down, over: button-primary-over, disabled: button-primary-disabled,
+		font: default, fontColor: pureWhite, disabledFontColor: disabledText, pressedOffsetY: -1
+	},
+	ghost: {
+		up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, checked: button-ghost-checked,
+		font: default, fontColor: lightGray, overFontColor: pureWhite, checkedFontColor: pureWhite, disabledFontColor: disabledText, pressedOffsetY: -1
+	},
+	ghostAction: {
+		up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up,
+		font: default, fontColor: lightGray, overFontColor: pureWhite, disabledFontColor: disabledText, pressedOffsetY: -1
+	},
+	railTool: {
+		up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, checked: button-rail-checked,
+		font: default, fontColor: lightGray, overFontColor: pureWhite, checkedFontColor: pureWhite, disabledFontColor: disabledText, pressedOffsetY: -1
+	},
+	railToggle: {
+		up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, checked: button-ghost-checked,
+		font: default, fontColor: lightGray, overFontColor: pureWhite, checkedFontColor: pureWhite, disabledFontColor: disabledText, pressedOffsetY: -1
+	},
+	cardAction: {
+		up: bg-card, over: bg-card-hover, down: bg-card-down,
+		font: default, fontColor: white, overFontColor: pureWhite, pressedOffsetY: -1
+	},
+	navItem: {
+		up: button-ghost-up, over: button-ghost-over, down: button-ghost-down, checked: bg-nav-active,
+		font: default, fontColor: gray, overFontColor: white, checkedFontColor: pureWhite
+	},
+	tabFlat: {
+		up: tab-flat-up, over: tab-flat-over, down: tab-flat-checked-setup, checked: tab-flat-checked-setup,
+		font: default, fontColor: gray, overFontColor: white, checkedFontColor: pureWhite
+	},
+	tabFlatAnimate: {
+		up: tab-flat-up, over: tab-flat-over, down: tab-flat-checked-animate, checked: tab-flat-checked-animate,
+		font: default, fontColor: gray, overFontColor: white, checkedFontColor: pureWhite
+	},
+	hover: {
+		up: button-default-blank, down: button-default-down, over: button-default-over, disabled: button-default-disabled,
+		font: default, fontColor: white, disabledFontColor: disabledText, pressedOffsetY: -1
+	},
+	blankTitle: {
+		font: title, fontColor: white, downFontColor: down, overFontColor: pureWhite, disabledFontColor: disabledText, pressedOffsetY: -1
+	},
+	mainMenuProject: { font: default, fontColor: white, disabledFontColor: disabledText, imageUp: icon-file-project,
+		over: selection-round, down: down-round },
+	leftToggle: {
+		up: button-left-up, down: button-left-down, over: button-left-over, disabled: button-left-disabled, checked: button-left-checked,
+		font: default, fontColor: white, disabledFontColor: disabledText, pressedOffsetY: -1
+	},
+	right: {
+		up: button-right-up, down: button-right-down, over: button-right-over, disabled: button-right-disabled,
+		font: default, fontColor: white, disabledFontColor: disabledText, pressedOffsetY: -1
+	},
+	tabLeft: {
+		up: tab-flat-up, down: tab-flat-checked-setup, over: tab-flat-over, checked: tab-flat-checked-setup,
+		font: default, fontColor: gray, downFontColor: pureWhite, checkedFontColor: pureWhite, overFontColor: white
+	},
+	tabCenter: {
+		up: tab-flat-up, down: tab-flat-checked-setup, over: tab-flat-over, checked: tab-flat-checked-setup,
+		font: default, fontColor: gray, downFontColor: pureWhite, checkedFontColor: pureWhite, overFontColor: white
+	},
+	autoKey: {
+		up: button-default-up, down: button-default-down, over: button-default-over, checked: button-autokey-checked,
+		font: default, fontColor: white, disabledFontColor: disabledText, pressedOffsetY: -1,
+		imageUp: icon-autoKey
+	},
+	setupMode: {
+		imageUp: button-setup-up, imageOver: button-setup-over, imageDown: button-setup,
+		font: mode, fontColor: modeText, overFontColor: modeTextOver, downFontColor: pureWhite
+	},
+	animateMode: {
+		imageUp: button-animate-up, imageOver: button-animate-over, imageDown: button-animate,
+		font: mode, fontColor: modeText, overFontColor: modeTextOver, downFontColor: pureWhite
+	},
+	dopesheetPlusMinus: { imageUp: dopesheet-minus, imageChecked: dopesheet-plus, font: default, fontColor: white },
+	browse: {
+		up: button-right-up, down: button-right-down, over: button-right-over, disabled: button-right-disabled,
+		font: default, fontColor: white, disabledFontColor: disabledText, pressedOffsetY: -1,
+		imageUp: icon-browse
+	},
+	browseButton: {
+		up: button-default-up, down: button-default-down, over: button-default-over, disabled: button-default-disabled,
+		font: default, fontColor: white, disabledFontColor: disabledText, pressedOffsetY: -1,
+		imageUp: icon-browse, imageDisabled: icon-browse-disabled
+	},
+	reset: {
+		up: button-right-up, down: button-right-down, over: button-right-over, disabled: button-right-disabled,
+		font: default, fontColor: white, disabledFontColor: disabledText, pressedOffsetY: -1,
+		imageUp: icon-reset
+	},
+	keyAdjust: {
+		up: button-ghost-up, down: button-ghost-down, over: button-ghost-over, disabled: button-ghost-up, checked: button-ghost-checked,
+		font: default, fontColor: white, disabledFontColor: disabledText, pressedOffsetY: -1,
+		imageUp: icon-keyAdjust, imageChecked: icon-keyAdjust-checked, imageDisabled: icon-keyAdjust-disabled
+	},
+	editBounds: {
+		up: button-default-up, down: button-default-down, checked: button-default-checked, over: button-default-over, disabled: button-default-disabled,
+		font: default, fontColor: white, disabledFontColor: disabledText, pressedOffsetY: -1,
+		imageUp: icon-editBounds, imageDisabled: icon-editBounds-disabled
+	},
+	editClipping: {
+		up: button-default-up, down: button-default-down, checked: button-default-checked, over: button-default-over, disabled: button-default-disabled,
+		font: default, fontColor: white, disabledFontColor: disabledText, pressedOffsetY: -1,
+		imageUp: icon-editClipping, imageDisabled: icon-editClipping-disabled
+	},
+	editPath: {
+		up: button-default-up, down: button-default-down, checked: button-default-checked, over: button-default-over, disabled: button-default-disabled,
+		font: default, fontColor: white, disabledFontColor: disabledText, pressedOffsetY: -1,
+		imageUp: icon-editPath, imageDisabled: icon-editPath-disabled
+	},
+	reset: {
+		up: button-default-up, down: button-default-down, over: button-default-over, disabled: button-default-disabled,
+		font: default, fontColor: white, disabledFontColor: disabledText, pressedOffsetY: -1,
+		imageUp: icon-reset, imageDisabled: icon-reset-disabled
+	},
+	list: { down: down-round, over: over-round, checked: blank, font: default, fontColor: white, disabledFontColor: disabledText },
+	collapse: { font: default-noshadow, fontColor: title, overFontColor: pureWhite, imageUp: collapse, imageOver: collapse-over, imageChecked: expand, imageCheckedOver: expand-over },
+},
+com.badlogic.gdx.scenes.scene2d.ui.Button$ButtonStyle: {
+	default: { up: button-default-up, down: button-default-down, over: button-default-over, disabled: button-default-disabled },
+	left: { up: button-left-up, down: button-left-down, over: button-left-over, disabled: button-left-disabled },
+	mainToolbarDrag: { up: icon-mainToolbarDrag-up, checked: icon-mainToolbarDrag-checked, pressedOffsetY: -1 },
+	window-min: { up: button-minimize-up, down: button-minimize-down, over: button-minimize-over },
+	window-max: { up: button-maximize-up, down: button-maximize-down, over: button-maximize-over },
+	window-full: { up: button-full-up, down: button-full-down, over: button-full-over },
+	window-close: { up: button-close-up, down: button-close-down, over: button-close-over },
+	dialog-close: { up: dialog-close-up, down: dialog-close-down, over: dialog-close-over },
+	frame: { up: button-timelineFrame-up, down: button-timelineFrame-down, over: button-timelineFrame-over },
+	select: { up: iconSelectBox-blank, disabled: iconSelectBox-blank-disabled, over: iconSelectBoxDark-over, checked: iconSelectBoxDark-open },
+},
+com.badlogic.gdx.scenes.scene2d.ui.Label$LabelStyle: {
+	default: { font: default, fontColor: white },
+	tooltip: { font: default-noshadow, fontColor: white },
+	dopesheetOverview: { font: default-noshadow, fontColor: white },
+	tooltipHotkey: { font: default-noshadow, fontColor: gray },
+	dimmed: { font: default, fontColor: gray },
+	title: { font: default, fontColor: title },
+	section: { font: default-noshadow, fontColor: gray },
+	heading: { font: title, fontColor: pureWhite },
+	muted: { font: default-noshadow, fontColor: darkGray },
+	badge: { font: default-noshadow, fontColor: lightGray, background: bg-badge },
+	mono: { font: number, fontColor: white },
+},
+com.badlogic.gdx.scenes.scene2d.ui.TextField$TextFieldStyle: {
+	default: { background: textField-round, focusedBackground: textField-round-focus, font: default, fontColor: editable, disabledFontColor: disabledText,
+		selection: selection, cursor: textField-cursor },
+	square: { background: textField-square, focusedBackground: textField-square-focus, font: default, fontColor: editable, selection: selection,
+		cursor: textField-cursor },
+	roundLeft: { background: textField-round-left, focusedBackground: textField-round-left-focus, font: default, fontColor: editable, selection: selection,
+		cursor: textField-cursor },
+	roundLeftOpen: { background: textField-round-left-open, focusedBackground: textField-round-left-open-focus, font: default, fontColor: editable,
+		disabledFontColor: disabledText, selection: selection, cursor: textField-cursor },
+	roundRight: { background: textField-round-right, focusedBackground: textField-round-right-focus, font: default, fontColor: editable, selection: selection,
+		cursor: textField-cursor },
+	blank: { font: default, fontColor: editable, disabledFontColor: disabledText, selection: selection,
+		cursor: textField-cursor },
+},
+com.badlogic.gdx.scenes.scene2d.ui.Tree$TreeStyle: {
+	tree: { minus: treeMinus, plus: treePlus, minusOver: treeMinusOver, plusOver: treePlusOver, selection: selection, over: over },
+	itemTree: { minus: treeMinus, plus: treePlus, minusOver: treeMinusOver, plusOver: treePlusOver, selection: selection-round, over: over-round },
+},
+com.badlogic.gdx.scenes.scene2d.ui.Window$WindowStyle: {
+	default: { titleFont: default, titleFontColor: pureWhite, background: bg-dialog, stageBackground: dialogDim },
+	noButtons: { titleFont: default, titleFontColor: pureWhite, background: bg-noButtons, stageBackground: dialogDim },
+	dialogFloating: { titleFont: default, titleFontColor: pureWhite, background: bg-noButtons },
+},
+com.badlogic.gdx.scenes.scene2d.ui.ScrollPane$ScrollPaneStyle: {
+	default: { hScrollKnob: scrollpane-horiz-handle, vScrollKnob: scrollpane-vert-handle },
+	round: { hScrollKnob: scrollpane-roundHoriz-handle, vScrollKnob: scrollpane-roundVert-handle },
+	round-dim: { hScrollKnob: scrollpane-roundHoriz-handle-dim, vScrollKnob: scrollpane-roundVert-handle-dim },
+	small: { hScrollKnob: scrollpane-horiz-handle-small, vScrollKnob: scrollpane-vert-handle-small },
+	wide: { hScrollKnob: scrollpane-horiz-handleWide, vScrollKnob: scrollpane-vert-handleWide },
+},
+com.badlogic.gdx.scenes.scene2d.ui.List$ListStyle: {
+	default: { font: default, fontColorSelected: pureWhite, fontColorUnselected: white, selection: selection-round, over: over-round }
+},
+com.badlogic.gdx.scenes.scene2d.ui.SelectBox$SelectBoxStyle: {
+	default: {
+		background: selectBox-closed, backgroundOver: selectBox-over, backgroundOpen: selectBox-open, font: default, fontColor: white,
+		scrollStyle: { background: selectBox-list, hScrollKnob: scrollpane-horiz-handle, vScrollKnob: scrollpane-vert-handle },
+		listStyle: { font: default, fontColorSelected: pureWhite, fontColorUnselected: white, selection: selection-round, down: down-round },
+	},
+	icons: {
+		background: iconSelectBox-closed, backgroundOver: iconSelectBox-over, backgroundOpen: iconSelectBox-open, backgroundDisabled: iconSelectBox-disabled,
+		font: default, fontColor: white, disabledFontColor: disabledText,
+		scrollStyle: { background: selectBox-list, hScrollKnob: scrollpane-horiz-handle, vScrollKnob: scrollpane-vert-handle },
+		listStyle: { font: default, fontColorSelected: pureWhite, fontColorUnselected: white, selection: selection-round, down: down-round },
+	},
+	hover: {
+		background: iconSelectBox-blank, backgroundDisabled: iconSelectBox-blank-disabled, backgroundOver: iconSelectBoxDark-over, backgroundOpen: iconSelectBoxDark-open,
+		font: default, fontColor: white, disabledFontColor: disabledText,
+		scrollStyle: { background: selectBox-list, hScrollKnob: scrollpane-horiz-handle, vScrollKnob: scrollpane-vert-handle },
+		listStyle: { font: default, fontColorSelected: pureWhite, fontColorUnselected: white, selection: selection-round, down: down-round },
+	},
+},
+com.badlogic.gdx.scenes.scene2d.ui.CheckBox$CheckBoxStyle: {
+	default: {
+		checkboxOn: checkbox-on, checkboxOff: checkbox-off, checkboxOffDisabled: checkbox-offDisabled,
+		checkboxOnDisabled: checkbox-onDisabled, font: default, fontColor: white, disabledFontColor: disabledText
+	},
+	light: { checkboxOn: checkboxLight-on, checkboxOff: checkboxLight-off, font: default, fontColor: white },
+	radio: { checkboxOn: radio-on, checkboxOff: radio-off, checkboxOver: radio-over, font: default, fontColor: white },
+	switch: {
+		checkboxOn: switch-on, checkboxOff: switch-off, checkboxOffDisabled: switch-off-disabled,
+		checkboxOnDisabled: switch-on-disabled, font: default, fontColor: white, disabledFontColor: disabledText
+	},
+},
+com.badlogic.gdx.scenes.scene2d.ui.Slider$SliderStyle: {
+	default-horizontal: { background: slider-horiz-tall-bg, knobBefore: slider-horiz-tall-knobBefore, disabledKnobBefore: slider-horiz-tall-knobBefore-disabled },
+	progress: { background: slider-progress-bg, knobBefore: slider-progress-knobBefore },
+	editorZoom: { background: zoom-bg, knob: zoom-handle-up, knobOver: zoom-handle-over },
+	editorZoomHoriz: { background: zoom-status-bg, knob: zoom-handle-up, knobOver: zoom-handle-over },
+	timelineZoom: { background: zoom-horiz-bg, knob: zoom-handle },
+	noTrack: { background: slider-horiz-notrack-bg, knob: slider-horiz-tall-handle },
+	noTrackRound: { background: slider-horiz-notrack-round-bg, knob: slider-horiz-tall-handle, disabledKnob: slider-horiz-tall-handle-disabled },
+	noTrackRoundFill: { background: slider-horiz-notrack-round-bg, knob: slider-horiz-tall-handle, disabledKnob: slider-horiz-tall-handle-disabled, knobBefore: slider-horiz-notrack-knobBefore, disabledKnobBefore: slider-horiz-notrack-knobBefore-disabled },
+}
+}
