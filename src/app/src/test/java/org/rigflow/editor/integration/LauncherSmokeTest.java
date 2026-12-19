@@ -344,9 +344,11 @@ public class LauncherSmokeTest {
     public void g_consoleAndLogEncodings() throws Exception {
         File dir = TestFixtures.tempDir("rigflow-smoke-encodings");
         try {
-            File broken = new File(dir, "깨진_파일.rigflow");
-            String path = broken.getAbsolutePath();
             Charset console = nativeCharset();
+            String fileName = console.newEncoder().canEncode("깨진_파일.rigflow") ? "깨진_파일.rigflow"
+                    : (console.newEncoder().canEncode("café_file.rigflow") ? "café_file.rigflow" : "broken_file.rigflow");
+            File broken = new File(dir, fileName);
+            String path = broken.getAbsolutePath();
             if (!console.newEncoder().canEncode(path)) {
                 throw new TestRunner.SkipException("native.encoding " + console.name() + " 으로 인코딩할 수 없는 경로(콘솔 쪽을 볼 수 없음): " + path);
             }

@@ -60,7 +60,23 @@ import static org.rigflow.test.Assert.*;
  * </ul>
  */
 public class DistSmokeTest {
-    private static final String COPY_NAME = "배포 시험 RigFlow";
+    private static final String COPY_NAME = selectCopyName();
+
+    /**
+     * Picks a folder name with spaces and non-ASCII characters representable in the OS ANSI codepage
+     * ({@code native.encoding}), because OpenJDK's Windows {@code java.exe} locates {@code java.dll}
+     * via the ANSI path APIs. Uses Korean on Korean Windows (MS949/UTF-8) and Latin-1 on English Windows (Cp1252).
+     */
+    private static String selectCopyName() {
+        String enc = System.getProperty("native.encoding", "UTF-8");
+        java.nio.charset.Charset cs = java.nio.charset.Charset.forName(enc);
+        for (String candidate : new String[]{"배포 시험 RigFlow", "Café Test RigFlow"}) {
+            if (cs.newEncoder().canEncode(candidate)) {
+                return candidate;
+            }
+        }
+        return "Dist Test RigFlow";
+    }
     private static final String[] PROXY_OPTIONS = {"-Dhttp.proxyHost=127.0.0.1", "-Dhttp.proxyPort=9", "-Dhttps.proxyHost=127.0.0.1", "-Dhttps.proxyPort=9"};
     private static final String[] WARNING_WORDS = {"WARNING", "경고", "SEVERE", "심각"};
 

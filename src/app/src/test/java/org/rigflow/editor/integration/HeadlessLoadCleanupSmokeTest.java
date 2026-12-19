@@ -47,13 +47,15 @@ public class HeadlessLoadCleanupSmokeTest {
             File copy = new File(dir, name + "-clean.rigflow");
             Files.copy(file.toPath(), copy.toPath());
 
-            Child info = LauncherSmokeTest.runChild(dir, new File(dir, "home-info"), Collections.<String>emptyList(),
+            File homeInfo = new File(dir, "home-info");
+            Child info = LauncherSmokeTest.runChild(dir, homeInfo, Collections.<String>emptyList(),
                     Arrays.asList("--input", file.getAbsolutePath()));
-            assertChild(name + " --input", info, expected);
+            assertChild(name + " --input", info, homeInfo, expected);
 
-            Child clean = LauncherSmokeTest.runChild(dir, new File(dir, "home-clean"), Collections.<String>emptyList(),
+            File homeClean = new File(dir, "home-clean");
+            Child clean = LauncherSmokeTest.runChild(dir, homeClean, Collections.<String>emptyList(),
                     Arrays.asList("--input", copy.getAbsolutePath(), "--clean"));
-            assertChild(name + " --input --clean", clean, expected);
+            assertChild(name + " --input --clean", clean, homeClean, expected);
         } finally {
             TestFixtures.deleteRecursively(dir);
         }
@@ -64,16 +66,25 @@ public class HeadlessLoadCleanupSmokeTest {
      * ProjectIO.logWarnings logs: the header line, then exactly the expected warnings in order, one per line, then a line break.
      * (Each warning is also logged alone with "WARNING: " when it is made; those lines are not counted.)
      */
-    private static void assertChild(String what, Child child, List<String> expected) {
+    private static void assertChild(String what, Child child, File home, List<String> expected) throws Exception {
         String details = "\n--- stdout (end) ---\n" + child.stdoutTail() + "\n--- stderr (end) ---\n" + child.stderrTail();
         assertTrue(what + ": child exit code " + child.exit + ": " + child.command + details, child.exit == 0);
         assertTrue(what + ": stdout has \"Complete.\"" + details, child.stdout().contains("Complete."));
         // ProjectIO.logWarnings logs a warning line, then all the warnings joined by "\n" in one message (ConsoleLog.info prints it as is).
         String block = "WARNING: The project loaded with warnings:\n" + String.join("\n", expected) + "\n";
+        // ConsoleTranscoder encodes stdout/stderr in native.encoding (e.g. Cp1252 replaces Korean characters with '?'),
+        // while rigflow.log always preserves exact UTF-8. Verify both the console-encoded block and the UTF-8 log.
+        java.nio.charset.Charset nativeCs = java.nio.charset.Charset.forName(System.getProperty("native.encoding", "UTF-8"));
+        String consoleBlock = new String(block.getBytes(nativeCs), nativeCs);
         String stdout = child.stdout().replace("\r\n", "\n");
         String stderr = child.stderr().replace("\r\n", "\n");
         assertTrue(what + ": the child output lacks the " + expected.size() + " warnings of the editor's load, in this order, as one block:\n  "
-                + String.join("\n  ", expected) + details, stdout.contains(block) || stderr.contains(block));
+                + String.join("\n  ", expected) + details,
+                stdout.contains(block) || stderr.contains(block) || stdout.contains(consoleBlock) || stderr.contains(consoleBlock));
+        File logFile = new File(new File(home, LauncherSmokeTest.dataDirName()), "rigflow.log");
+        assertTrue(what + ": rigflow.log written at " + logFile, logFile.isFile());
+        String logText = Files.readString(logFile.toPath(), java.nio.charset.StandardCharsets.UTF_8).replace("\r\n", "\n");
+        assertTrue(what + ": UTF-8 rigflow.log lacks the exact warning block", logText.contains(block));
     }
 
     /** Removed while validating: AnimationModel.validateLoaded ("Removed empty dopesheet timeline"). */
