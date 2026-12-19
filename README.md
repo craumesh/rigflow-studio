@@ -1,6 +1,6 @@
 # RigFlow Studio `v1.0.0`
 
-**RigFlow Studio**는 2D/2.5D 스켈레탈 캐릭터·VTuber 퍼펫 제작, 실시간 트래킹/스테이지 연출, 멀티 엔진 런타임 내보내기, 그리고 **42개 구조화 도구 기반 LLM/MCP 헤드리스 자동화**를 하나로 통합한 오픈 소스 스타일 데스크톱 애니메이션 스튜디오입니다.
+**RigFlow Studio**는 2D/2.5D 스켈레탈 캐릭터·VTuber 퍼펫 제작, 실시간 트래킹/스테이지 연출, 멀티 엔진 런타임 내보내기, 그리고 **42개 구조화 도구 기반 LLM/MCP 헤드리스 자동화**를 하나로 통합한 오픈 소스 데스크톱 애니메이션 스튜디오 (**GPL-3.0 / Runtime Apache-2.0**)입니다.
 
 Modern 2D/2.5D skeletal and VTuber animation studio built on **Java 25**, **libGDX 1.14.2**, and **LWJGL 3.4.3** (FFM memory backend & Compact Object Headers), featuring an Obsidian Studio workspace, smart mesh & spring physics, real-time NLA/lip-sync/stage tools, cross-engine runtime exporters (Unity / Godot 4 / Web), and a built-in JSON-RPC 2.0 MCP server.
 
@@ -106,8 +106,13 @@ java -XX:+UseCompactObjectHeaders -jar build/libs/rigflow-launcher.jar --mcp
 
 ---
 
-## Third-Party Assets & Libraries
+## License & Third-Party Notices / 라이선스
 
-- **libGDX 1.14.2** & **LWJGL 3.4.3** (Apache 2.0 / BSD)
-- **Noto Sans / Noto Sans CJK** in `fonts/` (SIL Open Font License)
-- Embedded reflection/serialization/geometry helpers retain their original package licenses inside `src/app/src/main/java`.
+| 대상 | 라이선스 | 전문 |
+| --- | --- | --- |
+| **RigFlow Studio** (에디터, 런처, CLI, MCP 서버, 빌드·스킨 도구) | **GNU General Public License v3.0 (GPL-3.0)** | [`LICENSE`](LICENSE) |
+| **RigFlow Runtime & Cross-Engine Starter Players** (`src/app/src/main/java/com/ownProject/rigflow/runtime/`, `rigflow-runtime.jar`, 내보낸 Unity / Godot 4 / Web 스타터 플레이어) | **Apache License 2.0 (Apache-2.0)** | [`src/app/src/main/java/com/ownProject/rigflow/runtime/LICENSE`](src/app/src/main/java/com/ownProject/rigflow/runtime/LICENSE) |
+
+- 에디터와 도구는 **GPL-3.0**으로 제공되므로 수정·재배포 시 동일 라이선스로 소스를 공개해야 합니다.
+- **런타임 패키지 및 크로스 엔진 스타터 플레이어**는 **Apache-2.0**으로 분리되어 있어, 상용·비상용 게임과 애플리케이션에 카피레프트(GPL) 의무 없이 자유롭게 임베드하고 내보낸 에셋을 실행할 수 있습니다.
+- 포함된 서드파티 라이브러리·폰트·임베디드 모듈 목록은 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)를 참고하세요.
