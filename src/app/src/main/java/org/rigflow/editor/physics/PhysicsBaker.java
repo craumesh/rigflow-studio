@@ -8,6 +8,7 @@ import org.rigflow.editor.model.BoneModel;
 import org.rigflow.editor.model.SkeletonModel;
 import org.rigflow.editor.model.TimelineModel;
 import org.rigflow.editor.runtime.Bone;
+import org.rigflow.editor.runtime.BoneData;
 import org.rigflow.editor.runtime.Skeleton;
 import org.rigflow.editor.runtime.animation.MixBlend;
 import org.rigflow.editor.runtime.animation.MixDirection;
@@ -51,6 +52,10 @@ public final class PhysicsBaker {
         float dt = step / fps;
 
         Skeleton preview = skeleton.previewSkeleton;
+        if (skeleton.skeletonData != null && skeleton.bones != null
+                && skeleton.skeletonData.bones.size != skeleton.bones.size) {
+            syncHeadlessRuntimeBones(skeleton);
+        }
         Array<ConstraintSolver> savedPhysics = new Array<>(preview.physicsConstraints);
         List<SpringPhysicsConstraint> tempSolvers = new ArrayList<>();
         Set<BoneModel> targetBones = new LinkedHashSet<>();
@@ -218,6 +223,40 @@ public final class PhysicsBaker {
         preview.updateWorldTransform();
         preview.stepPhysics(dt);
         preview.updateWorldTransform();
+    }
+
+    private static void syncHeadlessRuntimeBones(SkeletonModel skeleton) {
+        if (skeleton == null || skeleton.skeletonData == null || skeleton.previewSkeleton == null) {
+            return;
+        }
+        skeleton.skeletonData.bones.clear();
+        skeleton.previewSkeleton.bones.clear();
+        java.util.Map<BoneModel, BoneData> dataMap = new java.util.IdentityHashMap<>();
+        java.util.Map<BoneModel, Bone> boneMap = new java.util.IdentityHashMap<>();
+        for (int i = 0; i < skeleton.bones.size; i++) {
+            BoneModel bm = skeleton.bones.get(i);
+            if (bm == null) continue;
+            BoneData parentData = bm.parent != null ? dataMap.get(bm.parent) : null;
+            int idx = skeleton.skeletonData.bones.size;
+            bm.index = idx;
+            BoneData bd = new BoneData(idx, bm.name != null ? bm.name : ("bone_" + i), parentData);
+            bd.x = bm.setupX;
+            bd.y = bm.setupY;
+            bd.rotation = bm.setupRotation;
+            bd.scaleX = bm.setupScaleX == 0.0f ? 1.0f : bm.setupScaleX;
+            bd.scaleY = bm.setupScaleY == 0.0f ? 1.0f : bm.setupScaleY;
+            bd.length = bm.length;
+            skeleton.skeletonData.bones.add(bd);
+            dataMap.put(bm, bd);
+
+            Bone parentBone = bm.parent != null ? boneMap.get(bm.parent) : null;
+            Bone rb = new Bone(bd, skeleton.previewSkeleton, parentBone);
+            rb.setToSetupPose();
+            skeleton.previewSkeleton.bones.add(rb);
+            boneMap.put(bm, rb);
+        }
+        skeleton.previewSkeleton.rebuildUpdateCache();
+        skeleton.previewSkeleton.updateWorldTransform();
     }
 
     private static float normalizeAngleDeg(float deg) {

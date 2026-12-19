@@ -135,6 +135,8 @@ public final class PuppetRigManager {
         }
         Map<String, Float> values = new LinkedHashMap<>(PARAM_VALUES);
         EXPRESSIONS.applyToParameters(values);
+        Map<String, float[]> boneAccum = new LinkedHashMap<>();
+        Map<String, Float> slotOpacityAccum = new LinkedHashMap<>();
         for (ParameterBinding b : BINDINGS) {
             KeyformPose pose = b.evaluate(values);
             switch (b.targetKind) {
@@ -149,24 +151,34 @@ public final class PuppetRigManager {
                     }
                 }
                 case BONE -> {
-                    if (skeleton != null) {
-                        BoneModel bm = skeleton.findBone(b.targetId);
-                        if (bm != null) {
-                            bm.animateX = bm.setupX + pose.dx();
-                            bm.animateY = bm.setupY + pose.dy();
-                            bm.animateRotation = bm.setupRotation + pose.dRotation();
-                            bm.animateScaleX = bm.setupScaleX + pose.dScaleX();
-                            bm.animateScaleY = bm.setupScaleY + pose.dScaleY();
-                        }
-                    }
+                    float[] acc = boneAccum.computeIfAbsent(b.targetId, k -> new float[5]);
+                    acc[0] += pose.dx();
+                    acc[1] += pose.dy();
+                    acc[2] += pose.dRotation();
+                    acc[3] += pose.dScaleX();
+                    acc[4] += pose.dScaleY();
                 }
                 case SLOT_OPACITY -> {
-                    if (skeleton != null) {
-                        SlotModel sm = skeleton.findSlot(b.targetId);
-                        if (sm != null) {
-                            sm.animateColor.a = Math.max(0.0f, Math.min(1.0f, sm.setupColor.a + pose.opacityDelta()));
-                        }
-                    }
+                    slotOpacityAccum.merge(b.targetId, pose.opacityDelta(), Float::sum);
+                }
+            }
+        }
+        if (skeleton != null) {
+            for (Map.Entry<String, float[]> e : boneAccum.entrySet()) {
+                BoneModel bm = skeleton.findBone(e.getKey());
+                if (bm != null) {
+                    float[] acc = e.getValue();
+                    bm.animateX = bm.setupX + acc[0];
+                    bm.animateY = bm.setupY + acc[1];
+                    bm.animateRotation = bm.setupRotation + acc[2];
+                    bm.animateScaleX = bm.setupScaleX + acc[3];
+                    bm.animateScaleY = bm.setupScaleY + acc[4];
+                }
+            }
+            for (Map.Entry<String, Float> e : slotOpacityAccum.entrySet()) {
+                SlotModel sm = skeleton.findSlot(e.getKey());
+                if (sm != null) {
+                    sm.animateColor.a = Math.max(0.0f, Math.min(1.0f, sm.setupColor.a + e.getValue()));
                 }
             }
         }

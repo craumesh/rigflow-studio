@@ -48,6 +48,7 @@ import org.rigflow.editor.project.io.ProjectSidecarStore;
 import org.rigflow.editor.project.io.SplitProjectBundleIO;
 import org.rigflow.editor.puppet.KeyformPose;
 import org.rigflow.editor.puppet.ParameterBinding;
+import org.rigflow.editor.puppet.PuppetParameter;
 import org.rigflow.editor.puppet.PuppetRigManager;
 import org.rigflow.editor.runtime.animation.RotateTimeline;
 import org.rigflow.editor.runtime.animation.TranslateTimeline;
@@ -245,23 +246,64 @@ public final class AgentToolRegistry {
                 false, (s, a) -> {
             SkeletonModel sk = s.ensureActiveSkeleton(str(a, "skeleton", null));
             String slotName = str(a, "slot", sk.slots.notEmpty() ? sk.slots.first().name : "mesh_slot");
-            SlotModel slot = findOrCreateSlot(sk, slotName, sk.bones.first());
+            SlotModel slot = findSlot(sk, slotName);
+            if (slot == null) {
+                slot = findOrCreateSlot(sk, slotName, sk.bones.first());
+            }
+            RegionAttachmentModel prevReg = (slot.activeAttachment instanceof RegionAttachmentModel r) ? r : null;
+            MeshAttachmentModel prevMesh = (slot.activeAttachment instanceof MeshAttachmentModel m) ? m : null;
             String rawImg = str(a, "imagePath", "");
-            BufferedImage img;
+            BufferedImage img = null;
+            String resolvedImagePath = rawImg;
             if (!rawImg.isBlank()) {
                 img = ImageIO.read(s.resolveSafePath(rawImg).toFile());
             } else {
+                String[] candidates = {
+                    prevReg != null ? prevReg.imagePath : null,
+                    prevMesh != null ? prevMesh.imagePath : null,
+                    prevReg != null ? prevReg.name : null,
+                    slot.name
+                };
+                Path foundPng = resolveSlotImageFile(s, sk, candidates);
+                if (foundPng != null) {
+                    img = ImageIO.read(foundPng.toFile());
+                    resolvedImagePath = (prevReg != null && prevReg.imagePath != null && !prevReg.imagePath.isBlank())
+                            ? prevReg.imagePath
+                            : slot.name;
+                }
+            }
+            if (img == null) {
                 img = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
                 for (int y = 4; y < 28; y++) for (int x = 4; x < 28; x++) img.setRGB(x, y, 0xFF38BDF8);
             }
             SmartMeshRemesher.MeshGeometry geom = SmartMeshRemesher.generateFromImage(
                     img, (int) num(a, "alphaThreshold", 128), 1.5f, (int) num(a, "interiorStep", 8));
             MeshAttachmentModel mesh = new MeshAttachmentModel();
+            mesh.slot = slot;
             mesh.name = slotName + "_mesh";
-            mesh.imagePath = rawImg;
-            geom.applyTo(mesh, img.getWidth(), img.getHeight());
+            mesh.imagePath = resolvedImagePath == null ? "" : resolvedImagePath;
+            float meshW = (prevReg != null && prevReg.width > 0.0f) ? prevReg.width : img.getWidth();
+            float meshH = (prevReg != null && prevReg.height > 0.0f) ? prevReg.height : img.getHeight();
+            geom.applyTo(mesh, meshW, meshH);
+            if (prevReg != null && mesh.vertices != null && img.getWidth() > 0 && img.getHeight() > 0) {
+                float sx = (meshW / img.getWidth()) * (prevReg.scaleX == 0.0f ? 1.0f : prevReg.scaleX);
+                float sy = (meshH / img.getHeight()) * (prevReg.scaleY == 0.0f ? 1.0f : prevReg.scaleY);
+                double rad = Math.toRadians(prevReg.rotation);
+                float cos = (float) Math.cos(rad);
+                float sin = (float) Math.sin(rad);
+                for (int i = 0; i + 1 < mesh.vertices.size; i += 2) {
+                    float lx = mesh.vertices.get(i) * sx;
+                    float ly = mesh.vertices.get(i + 1) * sy;
+                    float rx = cos * lx - sin * ly + prevReg.x;
+                    float ry = sin * lx + cos * ly + prevReg.y;
+                    mesh.vertices.set(i, rx);
+                    mesh.vertices.set(i + 1, ry);
+                }
+            }
             slot.activeAttachment = mesh;
-            return AgentToolResult.success("{\"slot\":\"" + esc(slot.name) + "\",\"vertices\":" + (geom.verticesXY().length / 2)
+            return AgentToolResult.success("{\"slot\":\"" + esc(slot.name) + "\",\"bone\":\""
+                    + esc(slot.bone != null ? slot.bone.name : "") + "\",\"imagePath\":\"" + esc(mesh.imagePath)
+                    + "\",\"vertices\":" + (geom.verticesXY().length / 2)
                     + ",\"triangles\":" + (geom.triangles().length / 3) + "}");
         });
 
@@ -290,9 +332,9 @@ public final class AgentToolRegistry {
             if (parent != null && !parent.isBlank() && !parent.equals(name)) {
                 b.parent = findOrCreateBone(sk, parent);
             }
-            if (a != null && a.has("x")) b.setupX = num(a, "x", b.setupX);
-            if (a != null && a.has("y")) b.setupY = num(a, "y", b.setupY);
-            if (a != null && a.has("rotation")) b.setupRotation = num(a, "rotation", b.setupRotation);
+            if (a != null && a.has("x")) { b.setupX = num(a, "x", b.setupX); b.animateX = b.setupX; }
+            if (a != null && a.has("y")) { b.setupY = num(a, "y", b.setupY); b.animateY = b.setupY; }
+            if (a != null && a.has("rotation")) { b.setupRotation = num(a, "rotation", b.setupRotation); b.animateRotation = b.setupRotation; }
             if (a != null && a.has("length")) b.length = num(a, "length", b.length);
             return AgentToolResult.success("{\"bone\":\"" + esc(b.name) + "\",\"totalBones\":" + sk.bones.size + "}");
         });
@@ -332,6 +374,9 @@ public final class AgentToolRegistry {
             ik.targetBone = target;
             for (BoneModel bm : chain) ik.bones.add(bm);
             sk.ikConstraints.add(ik);
+            if (!sk.constraints.contains(ik, true)) {
+                sk.constraints.add(ik);
+            }
             return AgentToolResult.success("{\"ik\":\"" + esc(ik.name) + "\",\"chainSize\":" + chain.size + "}");
         });
         add("weights.auto_bind", "weights", "Bind automatic top-4 normalized bone weights to a slot mesh via capsule distance heat diffusion.",
@@ -357,15 +402,41 @@ public final class AgentToolRegistry {
             return AgentToolResult.success("{\"changedVertices\":" + changed + "}");
         });
         add("deform.create_warp", "deform", "Create an M x N Free-Form Warp Deformer lattice over target slots.",
-                obj("{\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"cols\":{\"type\":\"integer\"},\"rows\":{\"type\":\"integer\"},\"x\":{\"type\":\"number\"},\"y\":{\"type\":\"number\"},\"width\":{\"type\":\"number\"},\"height\":{\"type\":\"number\"}}"),
+                obj("{\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"slot\":{\"type\":\"string\"},\"targetSlots\":{\"type\":\"array\"},\"cols\":{\"type\":\"integer\"},\"rows\":{\"type\":\"integer\"},\"x\":{\"type\":\"number\"},\"y\":{\"type\":\"number\"},\"width\":{\"type\":\"number\"},\"height\":{\"type\":\"number\"}}"),
                 false, (s, a) -> {
             SkeletonModel sk = s.ensureActiveSkeleton(str(a, "skeleton", null));
             String id = str(a, "id", "warp_" + (WarpDeformerManager.all().size() + 1));
+            List<String> targetSlots = new ArrayList<>();
+            if (a != null && a.has("slot") && !a.get("slot").isNull()) {
+                String slName = a.getString("slot");
+                if (!slName.isBlank()) targetSlots.add(slName);
+            }
+            JsonValue tsArr = a != null ? a.get("targetSlots") : null;
+            if (tsArr != null && tsArr.isArray()) {
+                for (JsonValue item = tsArr.child; item != null; item = item.next) {
+                    String slName = item.asString();
+                    if (slName != null && !slName.isBlank() && !targetSlots.contains(slName)) {
+                        targetSlots.add(slName);
+                    }
+                }
+            }
+            boolean hasExplicitBounds = a != null && (a.has("x") || a.has("y") || a.has("width") || a.has("height"));
+            float wx = -64.0f, wy = -64.0f, ww = 128.0f, wh = 128.0f;
+            if (!hasExplicitBounds && !targetSlots.isEmpty()) {
+                float[] bounds = computeSlotsWorldBounds(sk, targetSlots);
+                if (bounds != null) {
+                    wx = bounds[0];
+                    wy = bounds[1];
+                    ww = Math.max(16.0f, bounds[2] - bounds[0]);
+                    wh = Math.max(16.0f, bounds[3] - bounds[1]);
+                }
+            }
             WarpDeformer d = WarpDeformer.createUniform(id, str(a, "name", id), sk.name,
                     (int) num(a, "cols", 3), (int) num(a, "rows", 3),
-                    num(a, "x", -64), num(a, "y", -64), num(a, "width", 128), num(a, "height", 128), List.of());
+                    num(a, "x", wx), num(a, "y", wy), num(a, "width", ww), num(a, "height", wh), targetSlots);
             WarpDeformerManager.addOrUpdate(d);
-            return AgentToolResult.success("{\"id\":\"" + esc(d.id) + "\",\"cols\":" + d.cols + ",\"rows\":" + d.rows + "}");
+            return AgentToolResult.success("{\"id\":\"" + esc(d.id) + "\",\"cols\":" + d.cols + ",\"rows\":" + d.rows
+                    + ",\"targetSlots\":" + d.targetSlotNames.size() + "}");
         });
         add("deform.sculpt_and_glue", "deform", "Apply a SculptBrushEngine stroke (GRAB/INFLATE/PINCH/SMOOTH) and optional VertexGlue seam stitching between two mesh slots.",
                 obj("{\"slot\":{\"type\":\"string\"},\"mode\":{\"type\":\"string\"},\"falloff\":{\"type\":\"string\"},\"cx\":{\"type\":\"number\"},\"cy\":{\"type\":\"number\"},\"dx\":{\"type\":\"number\"},\"dy\":{\"type\":\"number\"},\"radius\":{\"type\":\"number\"},\"strength\":{\"type\":\"number\"},\"symmetryX\":{\"type\":\"boolean\"},\"symmetryAxisX\":{\"type\":\"number\"},\"glueTargetSlot\":{\"type\":\"string\"},\"glueMaxDist\":{\"type\":\"number\"}}"),
@@ -425,16 +496,30 @@ public final class AgentToolRegistry {
 
         // --- 4. Physics & VTuber Puppet (6) ---
         add("physics.add_spring_chain", "physics", "Attach a 2D spring physics preset (HAIR_SILKY, HAIR_BOUNCY, RIBBON_CAPE, SOFT_JIGGLE, TAIL_HEAVY, EARS_SPRINGY) to bones.",
-                obj("{\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"bone\":{\"type\":\"string\"},\"preset\":{\"type\":\"string\"}}"),
+                obj("{\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"bone\":{\"type\":\"string\"},\"bones\":{\"type\":\"array\"},\"preset\":{\"type\":\"string\"}}"),
                 false, (s, a) -> {
             SkeletonModel sk = s.ensureActiveSkeleton(str(a, "skeleton", null));
-            String bone = str(a, "bone", sk.bones.first().name);
+            List<String> chainBones = new ArrayList<>();
+            JsonValue bArr = a != null ? a.get("bones") : null;
+            if (bArr != null && bArr.isArray()) {
+                for (JsonValue item = bArr.child; item != null; item = item.next) {
+                    String bn = resolveBoneNameOrAlias(sk, item.asString());
+                    if (bn != null && !bn.isBlank() && !chainBones.contains(bn)) {
+                        chainBones.add(bn);
+                    }
+                }
+            }
+            if (chainBones.isEmpty()) {
+                String fallbackBone = sk.bones.notEmpty() ? sk.bones.first().name : "root";
+                chainBones.add(resolveBoneNameOrAlias(sk, str(a, "bone", fallbackBone)));
+            }
             SpringPhysicsConfig.Preset preset = SpringPhysicsConfig.Preset.valueOf(
                     str(a, "preset", "HAIR_SILKY").toUpperCase(Locale.ROOT));
-            String id = str(a, "id", "phys_" + bone);
-            SpringPhysicsConfig cfg = SpringPhysicsConfig.fromPreset(id, str(a, "name", id), sk.name, List.of(bone), preset);
+            String id = str(a, "id", "phys_" + chainBones.get(0));
+            SpringPhysicsConfig cfg = SpringPhysicsConfig.fromPreset(id, str(a, "name", id), sk.name, chainBones, preset);
             SpringPhysicsManager.addOrUpdate(cfg);
-            return AgentToolResult.success("{\"id\":\"" + esc(cfg.id()) + "\",\"preset\":\"" + preset.name() + "\"}");
+            return AgentToolResult.success("{\"id\":\"" + esc(cfg.id()) + "\",\"preset\":\"" + preset.name()
+                    + "\",\"bones\":" + cfg.boneNames().size() + "}");
         });
         add("physics.bake_to_animation", "physics", "Bake active spring physics simulation into simplified animation keyframes.",
                 obj("{\"animation\":{\"type\":\"string\"},\"durationSec\":{\"type\":\"number\"},\"fps\":{\"type\":\"number\"}}"),
@@ -456,31 +541,72 @@ public final class AgentToolRegistry {
             return AgentToolResult.success("{\"parameters\":" + PuppetRigManager.allParameters().size() + "}");
         });
         add("puppet.bind_keyforms", "puppet", "Create a 1D parameter binding with min/mid/max keyform poses and synthesize corners if 2D.",
-                obj("{\"id\":{\"type\":\"string\"},\"param\":{\"type\":\"string\"},\"targetBone\":{\"type\":\"string\"},\"minDx\":{\"type\":\"number\"},\"maxDx\":{\"type\":\"number\"},\"minRot\":{\"type\":\"number\"},\"maxRot\":{\"type\":\"number\"}}"),
+                obj("{\"id\":{\"type\":\"string\"},\"param\":{\"type\":\"string\"},\"targetBone\":{\"type\":\"string\"},\"minDx\":{\"type\":\"number\"},\"maxDx\":{\"type\":\"number\"},\"minDy\":{\"type\":\"number\"},\"maxDy\":{\"type\":\"number\"},\"minRot\":{\"type\":\"number\"},\"maxRot\":{\"type\":\"number\"}}"),
                 false, (s, a) -> {
             PuppetRigManager.initializeStandardVtuberRig();
+            String targetBone = str(a, "targetBone", "head");
+            String paramName = str(a, "param", "ParamAngleX");
+            String defaultId = "bind_" + targetBone + "_" + paramName;
+            String bindingId = str(a, "id", defaultId);
+            PuppetParameter pp = PuppetRigManager.getParameter(paramName);
+            float pMin = pp != null ? pp.min() : -30.0f;
+            float pMax = pp != null ? pp.max() : 30.0f;
+            float pMid = pp != null ? pp.defaultValue() : 0.0f;
+            boolean unipolar = Math.abs(pMid - pMin) < 1.0e-5f && pMax > pMin;
+            float[] stops = unipolar
+                    ? new float[] { pMin, pMin + (pMax - pMin) * 0.5f, pMax }
+                    : new float[] { pMin, pMid, pMax };
+            boolean hasExplicitPose = a != null && (a.has("minDx") || a.has("maxDx") || a.has("minDy") || a.has("maxDy")
+                    || a.has("minRot") || a.has("maxRot"));
+            float minDx = num(a, "minDx", hasExplicitPose ? 0.0f : -10.0f);
+            float maxDx = num(a, "maxDx", hasExplicitPose ? 0.0f : 10.0f);
+            float minDy = num(a, "minDy", 0.0f);
+            float maxDy = num(a, "maxDy", 0.0f);
+            float minRot = num(a, "minRot", hasExplicitPose ? 0.0f : -8.0f);
+            float maxRot = num(a, "maxRot", hasExplicitPose ? 0.0f : 8.0f);
             ParameterBinding b = new ParameterBinding(
-                    str(a, "id", "bind_head_x"), ParameterBinding.TargetKind.BONE, str(a, "targetBone", "head"),
-                    List.of(str(a, "param", "ParamAngleX")),
-                    List.of(new float[] { -30.0f, 0.0f, 30.0f }), 0, 0, true);
-            b.setKeyform(new KeyformPose(num(a, "minDx", -10), 0, num(a, "minRot", -8), 0, 0, 0, null), 0);
-            b.setKeyform(KeyformPose.IDENTITY, 1);
-            b.setKeyform(new KeyformPose(num(a, "maxDx", 10), 0, num(a, "maxRot", 8), 0, 0, 0, null), 2);
+                    bindingId, ParameterBinding.TargetKind.BONE, targetBone,
+                    List.of(paramName),
+                    List.of(stops), 0, 0, true);
+            if (unipolar) {
+                b.setKeyform(KeyformPose.IDENTITY, 0);
+                b.setKeyform(new KeyformPose(maxDx * 0.5f, maxDy * 0.5f, maxRot * 0.5f, 0, 0, 0, null), 1);
+                b.setKeyform(new KeyformPose(maxDx, maxDy, maxRot, 0, 0, 0, null), 2);
+            } else {
+                b.setKeyform(new KeyformPose(minDx, minDy, minRot, 0, 0, 0, null), 0);
+                b.setKeyform(KeyformPose.IDENTITY, 1);
+                b.setKeyform(new KeyformPose(maxDx, maxDy, maxRot, 0, 0, 0, null), 2);
+            }
             PuppetRigManager.addBinding(b);
             return AgentToolResult.success("{\"bindingId\":\"" + esc(b.id) + "\",\"totalBindings\":" + PuppetRigManager.allBindings().size() + "}");
         });
         add("puppet.set_params_and_expression", "puppet", "Set puppet parameter value(s) and optionally evaluate onto the active skeleton.",
-                obj("{\"param\":{\"type\":\"string\"},\"value\":{\"type\":\"number\"},\"autoBreath\":{\"type\":\"boolean\"}}"),
+                obj("{\"param\":{\"type\":\"string\"},\"value\":{\"type\":\"number\"},\"params\":{\"type\":\"object\"},\"autoBreath\":{\"type\":\"boolean\"},\"apply\":{\"type\":\"boolean\"}}"),
                 false, (s, a) -> {
+            int updated = 0;
             if (a != null && a.has("param")) {
                 PuppetRigManager.setParameterValue(str(a, "param", "ParamAngleX"), num(a, "value", 0.0f));
+                updated++;
+            }
+            JsonValue paramsObj = a != null ? a.get("params") : null;
+            if (paramsObj != null && paramsObj.isObject()) {
+                for (JsonValue p = paramsObj.child; p != null; p = p.next) {
+                    if (p.isNumber()) {
+                        PuppetRigManager.setParameterValue(p.name, p.asFloat());
+                        updated++;
+                    }
+                }
             }
             if (a != null && a.has("autoBreath")) {
                 PuppetRigManager.driver().enabled = bool(a, "autoBreath", false);
             }
+            boolean apply = bool(a, "apply", true);
             SkeletonModel sk = s.ensureActiveSkeleton(str(a, "skeleton", null));
-            PuppetRigManager.evaluateAndApply(sk);
-            return AgentToolResult.success("{\"applied\":true,\"autoEnabled\":" + PuppetRigManager.driver().enabled + "}");
+            if (apply) {
+                PuppetRigManager.evaluateAndApply(sk);
+            }
+            return AgentToolResult.success("{\"applied\":" + apply + ",\"updatedParams\":" + updated
+                    + ",\"autoEnabled\":" + PuppetRigManager.driver().enabled + "}");
         });
         add("tracking.simulate_input", "puppet", "Inject a simulated MediaPipe/ARKit JSON tracking frame into LiveStudioPanel.receiver().",
                 obj("{\"headYaw\":{\"type\":\"number\"},\"headPitch\":{\"type\":\"number\"},\"mouthOpen\":{\"type\":\"number\"}}"),
@@ -505,27 +631,51 @@ public final class AgentToolRegistry {
             return AgentToolResult.success("{\"animation\":\"" + esc(am.name) + "\",\"loop\":" + am.loopEnabled + "}");
         });
         add("animation.set_keyframes", "animation", "Write rotate or translate keyframes onto an animation timeline.",
-                obj("{\"animation\":{\"type\":\"string\"},\"bone\":{\"type\":\"string\"},\"channel\":{\"type\":\"string\"},\"t0\":{\"type\":\"number\"},\"v0\":{\"type\":\"number\"},\"t1\":{\"type\":\"number\"},\"v1\":{\"type\":\"number\"}}"),
+                obj("{\"animation\":{\"type\":\"string\"},\"bone\":{\"type\":\"string\"},\"channel\":{\"type\":\"string\"},\"times\":{\"type\":\"array\"},\"values\":{\"type\":\"array\"},\"t0\":{\"type\":\"number\"},\"v0\":{\"type\":\"number\"},\"t1\":{\"type\":\"number\"},\"v1\":{\"type\":\"number\"}}"),
                 false, (s, a) -> {
             SkeletonModel sk = s.ensureActiveSkeleton(str(a, "skeleton", null));
             AnimationModel am = s.ensureAnimation(sk, str(a, "animation", "idle"));
             BoneModel b = findOrCreateBone(sk, str(a, "bone", "root"));
             int bIdx = Math.max(0, sk.bones.indexOf(b, true));
             String ch = str(a, "channel", "rotate").toLowerCase(Locale.ROOT);
-            if ("translate".equals(ch)) {
-                TranslateTimeline tt = new TranslateTimeline(2);
-                tt.boneIndex = bIdx;
-                tt.setFrame(0, num(a, "t0", 0), num(a, "v0", 0), 0);
-                tt.setFrame(1, num(a, "t1", 1), num(a, "v1", 10), 0);
-                am.animation.timelines.add(tt);
+            JsonValue tArr = a != null ? a.get("times") : null;
+            JsonValue vArr = a != null ? a.get("values") : null;
+            int framesWritten;
+            if (tArr != null && tArr.isArray() && vArr != null && vArr.isArray() && tArr.size == vArr.size && tArr.size >= 1) {
+                framesWritten = tArr.size;
+                if ("translate".equals(ch)) {
+                    TranslateTimeline tt = new TranslateTimeline(framesWritten);
+                    tt.boneIndex = bIdx;
+                    for (int i = 0; i < framesWritten; i++) {
+                        tt.setFrame(i, tArr.getFloat(i), vArr.getFloat(i), 0);
+                    }
+                    am.animation.timelines.add(tt);
+                } else {
+                    RotateTimeline rt = new RotateTimeline(framesWritten);
+                    rt.boneIndex = bIdx;
+                    for (int i = 0; i < framesWritten; i++) {
+                        rt.setFrame(i, tArr.getFloat(i), vArr.getFloat(i));
+                    }
+                    am.animation.timelines.add(rt);
+                }
             } else {
-                RotateTimeline rt = new RotateTimeline(2);
-                rt.boneIndex = bIdx;
-                rt.setFrame(0, num(a, "t0", 0), num(a, "v0", 0));
-                rt.setFrame(1, num(a, "t1", 1), num(a, "v1", 15));
-                am.animation.timelines.add(rt);
+                framesWritten = 2;
+                if ("translate".equals(ch)) {
+                    TranslateTimeline tt = new TranslateTimeline(2);
+                    tt.boneIndex = bIdx;
+                    tt.setFrame(0, num(a, "t0", 0), num(a, "v0", 0), 0);
+                    tt.setFrame(1, num(a, "t1", 1), num(a, "v1", 10), 0);
+                    am.animation.timelines.add(tt);
+                } else {
+                    RotateTimeline rt = new RotateTimeline(2);
+                    rt.boneIndex = bIdx;
+                    rt.setFrame(0, num(a, "t0", 0), num(a, "v0", 0));
+                    rt.setFrame(1, num(a, "t1", 1), num(a, "v1", 15));
+                    am.animation.timelines.add(rt);
+                }
             }
-            return AgentToolResult.success("{\"animation\":\"" + esc(am.name) + "\",\"timelines\":" + am.animation.timelines.size + "}");
+            return AgentToolResult.success("{\"animation\":\"" + esc(am.name) + "\",\"frames\":" + framesWritten
+                    + ",\"timelines\":" + am.animation.timelines.size + "}");
         });
         add("animation.simplify_curves", "animation", "Simplify real animation timelines (or caller-provided times/values arrays) using RDP tolerance.",
                 obj("{\"animation\":{\"type\":\"string\"},\"times\":{\"type\":\"array\"},\"values\":{\"type\":\"array\"},\"epsilon\":{\"type\":\"number\"}}"),
@@ -637,15 +787,33 @@ public final class AgentToolRegistry {
                     List<BonePoseEntry> mirrored = new ArrayList<>(found.entries().size());
                     for (BonePoseEntry e : found.entries()) {
                         String mName = PoseMirrorMapper.findMirrorName(e.boneName());
-                        String targetName = (mName != null && sk.findBone(mName) != null) ? mName : e.boneName();
-                        BonePoseEntry me = e.mirrored(mirrorX, true);
-                        mirrored.add(new BonePoseEntry(targetName, me.x(), me.y(), me.rotation(), me.scaleX(), me.scaleY(), me.shearX(), me.shearY()));
+                        if (mName != null && sk.findBone(mName) != null) {
+                            BoneModel targetBm = sk.findBone(mName);
+                            float parentWorldRot = targetBm.parent != null
+                                    ? AutoRigTemplateEngine.computeWorldTransform(targetBm.parent, false).worldRotation()
+                                    : 0.0f;
+                            double rad = Math.toRadians(parentWorldRot);
+                            boolean verticalParent = Math.abs(Math.sin(rad)) > Math.abs(Math.cos(rad));
+                            if (mirrorX && verticalParent) {
+                                mirrored.add(new BonePoseEntry(mName, e.x(), -e.y(), -e.rotation(),
+                                        e.scaleX(), e.scaleY(), -e.shearX(), e.shearY()));
+                            } else {
+                                BonePoseEntry me = e.mirrored(mirrorX, true);
+                                mirrored.add(new BonePoseEntry(mName, me.x(), me.y(), me.rotation(),
+                                        me.scaleX(), me.scaleY(), me.shearX(), me.shearY()));
+                            }
+                        } else {
+                            // Keep unpaired centerline torso bones upright instead of inverting vertical setup angles
+                            mirrored.add(e);
+                        }
                     }
                     PoseAsset mirrorAsset = new PoseAsset(found.id() + "_mirror", found.name() + "_mirror", found.category(), found.createdAtMs(), mirrored);
                     int applied = PoseLibraryManager.applyPose(mirrorAsset, sk, null, blend, relative);
+                    syncAnimateFromActive(sk);
                     return AgentToolResult.success("{\"action\":\"mirror_apply\",\"pose\":\"" + esc(found.name()) + "\",\"appliedBones\":" + applied + "}");
                 }
                 int applied = PoseLibraryManager.applyPose(found, sk, null, blend, relative);
+                syncAnimateFromActive(sk);
                 return AgentToolResult.success("{\"action\":\"apply\",\"pose\":\"" + esc(found.name()) + "\",\"appliedBones\":" + applied + "}");
             }
             List<BonePoseEntry> entries = new ArrayList<>();
@@ -658,15 +826,17 @@ public final class AgentToolRegistry {
             return AgentToolResult.success("{\"action\":\"save\",\"pose\":\"" + esc(asset.name()) + "\",\"bones\":" + entries.size() + "}");
         });
         add("nla.configure_sequence", "animation", "Add an NLA track and clip into MotionStudioPanel.sequencer().",
-                obj("{\"trackId\":{\"type\":\"string\"},\"animation\":{\"type\":\"string\"},\"start\":{\"type\":\"number\"},\"duration\":{\"type\":\"number\"},\"additive\":{\"type\":\"boolean\"}}"),
+                obj("{\"trackId\":{\"type\":\"string\"},\"track\":{\"type\":\"string\"},\"animation\":{\"type\":\"string\"},\"clip\":{\"type\":\"string\"},\"start\":{\"type\":\"number\"},\"duration\":{\"type\":\"number\"},\"additive\":{\"type\":\"boolean\"}}"),
                 false, (s, a) -> {
-            String tid = str(a, "trackId", "track_1");
+            String tid = str(a, "trackId", str(a, "track", "track_1"));
+            String animName = str(a, "animation", str(a, "clip", "idle"));
             NlaTrack t = new NlaTrack(tid, tid);
-            t.addClip(new NlaClip("clip_" + tid, str(a, "animation", "idle"),
+            t.addClip(new NlaClip("clip_" + tid, animName,
                     num(a, "start", 0), num(a, "duration", 2), 1.0f, 0.2f, 0.2f, 1.0f, true,
                     bool(a, "additive", false) ? NlaClip.MixMode.ADDITIVE : NlaClip.MixMode.OVERRIDE));
             MotionStudioPanel.sequencer().addTrack(t);
-            return AgentToolResult.success("{\"tracks\":" + MotionStudioPanel.sequencer().tracks().size() + "}");
+            return AgentToolResult.success("{\"trackId\":\"" + esc(tid) + "\",\"animation\":\"" + esc(animName)
+                    + "\",\"tracks\":" + MotionStudioPanel.sequencer().tracks().size() + "}");
         });
         add("curve.add_modifier", "animation", "Attach a procedural curve modifier (SINE_WAVE, NOISE, SPRING_OVERSHOOT, CYCLE).",
                 obj("{\"id\":{\"type\":\"string\"},\"type\":{\"type\":\"string\"},\"amplitude\":{\"type\":\"number\"},\"frequency\":{\"type\":\"number\"}}"),
@@ -711,8 +881,10 @@ public final class AgentToolRegistry {
             String raw = str(a, "json", "");
             if (!raw.isBlank()) {
                 AnimationStateMachine sm = AnimationStateMachine.fromJson(raw);
-                LiveStudioPanel.ensureDefaultPreviewStates();
-                return AgentToolResult.success("{\"states\":" + sm.states().size() + ",\"transitions\":" + sm.transitions().size() + "}");
+                LiveStudioPanel.stateMachine().replaceFrom(sm);
+                return AgentToolResult.success("{\"states\":" + LiveStudioPanel.stateMachine().states().size()
+                        + ",\"transitions\":" + LiveStudioPanel.stateMachine().transitions().size()
+                        + ",\"activeState\":\"" + esc(LiveStudioPanel.stateMachine().activeStateId()) + "\"}");
             }
             LiveStudioPanel.ensureDefaultPreviewStates();
             return AgentToolResult.success("{\"states\":" + LiveStudioPanel.stateMachine().states().size() + "}");
@@ -786,15 +958,17 @@ public final class AgentToolRegistry {
                     var base = new HeadlessRigPreviewRenderer.RenderOptions(w, h, true, false, true, false, 0.5f);
                     var rich = new HeadlessRigPreviewRenderer.RichRenderOptions(
                             base, null, true, false, false, StagePostProcessConfig.OutputMode.TRANSPARENT_ALPHA);
+                    float prevRootRot = sk.bones.size > 0 ? sk.bones.first().animateRotation : 0.0f;
                     for (int fi = 0; fi < frameCount; fi++) {
                         if (sk.bones.size > 0) {
-                            sk.bones.first().animateRotation = (float) Math.sin(fi * Math.PI * 2.0 / frameCount) * 10.0f;
+                            sk.bones.first().animateRotation = sk.bones.first().setupRotation
+                                    + (float) Math.sin(fi * Math.PI * 2.0 / frameCount) * 10.0f;
                         }
                         BufferedImage img = HeadlessRigPreviewRenderer.renderRichToImage(sk, rich);
                         int[] argb = img.getRGB(0, 0, w, h, null, 0, w);
                         frames.add(new ModernMediaExportBridge.AnimationFrame(argb, durationMs));
                     }
-                    if (sk.bones.size > 0) sk.bones.first().animateRotation = 0.0f;
+                    if (sk.bones.size > 0) sk.bones.first().animateRotation = prevRootRot;
                     byte[] animWebp = ModernMediaExportBridge.encodeAnimatedWebp(w, h, frames, 0, 0x00000000);
                     Files.write(out, animWebp);
                     bytes = animWebp.length;
@@ -985,6 +1159,7 @@ public final class AgentToolRegistry {
         b.name = name;
         b.transformMode = org.rigflow.editor.runtime.constraint.TransformMode.normal;
         b.parent = sk.bones.notEmpty() ? sk.bones.first() : null;
+        b.index = sk.bones.size;
         sk.bones.add(b);
         return b;
     }
@@ -999,7 +1174,9 @@ public final class AgentToolRegistry {
     private static SlotModel findOrCreateSlot(SkeletonModel sk, String name, BoneModel bone) {
         SlotModel existing = findSlot(sk, name);
         if (existing != null) {
-            if (bone != null) existing.bone = bone;
+            if (bone != null) {
+                AutoRigTemplateEngine.rebindSlotPreservingWorldTransform(existing, bone);
+            }
             return existing;
         }
         SlotModel s = new SlotModel();
@@ -1009,6 +1186,89 @@ public final class AgentToolRegistry {
         sk.slots.add(s);
         sk.drawOrder.add(s);
         return s;
+    }
+
+    private static Path resolveSlotImageFile(AgentSession session, SkeletonModel sk, String[] candidates) {
+        Path skelImages = (sk != null && sk.imagesPath != null && !sk.imagesPath.isBlank())
+                ? Path.of(sk.imagesPath) : null;
+        Path wsRoot = session != null ? session.workspaceRoot() : null;
+        for (String name : candidates) {
+            if (name == null || name.isBlank()) continue;
+            for (String suffix : new String[] { "", ".png" }) {
+                String rel = name.endsWith(".png") && !suffix.isEmpty() ? name : name + suffix;
+                Path[] paths = {
+                    skelImages != null ? skelImages.resolve(rel) : null,
+                    wsRoot != null ? wsRoot.resolve(rel) : null,
+                    wsRoot != null ? wsRoot.resolve("layers").resolve(rel) : null,
+                    Path.of(rel)
+                };
+                for (Path p : paths) {
+                    if (p != null && Files.isRegularFile(p)) {
+                        return p;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static String resolveBoneNameOrAlias(SkeletonModel sk, String rawName) {
+        if (rawName == null || rawName.isBlank()) {
+            return sk != null && sk.bones.notEmpty() ? sk.bones.first().name : "root";
+        }
+        if (sk != null && sk.findBone(rawName) != null) {
+            return rawName;
+        }
+        String alias = AutoRigTemplateEngine.matchSemanticBoneName(rawName);
+        if (alias != null && sk != null && sk.findBone(alias) != null) {
+            return alias;
+        }
+        return rawName;
+    }
+
+    private static void syncAnimateFromActive(SkeletonModel sk) {
+        if (sk == null) return;
+        for (BoneModel b : sk.bones) {
+            if (b == null) continue;
+            b.animateX = b.getActiveX();
+            b.animateY = b.getActiveY();
+            b.animateRotation = b.getActiveRotation();
+            b.animateScaleX = b.getActiveScaleX();
+            b.animateScaleY = b.getActiveScaleY();
+            b.animateShearX = b.getActiveShearX();
+            b.animateShearY = b.getActiveShearY();
+        }
+    }
+
+    private static float[] computeSlotsWorldBounds(SkeletonModel sk, List<String> slotNames) {
+        float minX = Float.POSITIVE_INFINITY, minY = Float.POSITIVE_INFINITY;
+        float maxX = Float.NEGATIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY;
+        for (String sn : slotNames) {
+            SlotModel sl = findSlot(sk, sn);
+            if (sl == null || sl.activeAttachment == null) continue;
+            AutoRigTemplateEngine.BoneWorldTransform tf = AutoRigTemplateEngine.computeWorldTransform(sl.bone, false);
+            AttachmentModel att = sl.activeAttachment;
+            if (att instanceof RegionAttachmentModel reg) {
+                float wx = tf.localToWorldX(reg.x, reg.y);
+                float wy = tf.localToWorldY(reg.x, reg.y);
+                float hw = Math.max(8.0f, reg.width * Math.abs(reg.scaleX) * Math.abs(tf.worldScaleX()) * 0.5f);
+                float hh = Math.max(8.0f, reg.height * Math.abs(reg.scaleY) * Math.abs(tf.worldScaleY()) * 0.5f);
+                minX = Math.min(minX, wx - hw);
+                maxX = Math.max(maxX, wx + hw);
+                minY = Math.min(minY, wy - hh);
+                maxY = Math.max(maxY, wy + hh);
+            } else if (att instanceof MeshAttachmentModel mesh && mesh.vertices != null) {
+                for (int i = 0; i + 1 < mesh.vertices.size; i += 2) {
+                    float wx = tf.localToWorldX(mesh.vertices.get(i), mesh.vertices.get(i + 1));
+                    float wy = tf.localToWorldY(mesh.vertices.get(i), mesh.vertices.get(i + 1));
+                    minX = Math.min(minX, wx);
+                    maxX = Math.max(maxX, wx);
+                    minY = Math.min(minY, wy);
+                    maxY = Math.max(maxY, wy);
+                }
+            }
+        }
+        return Float.isFinite(minX) ? new float[] { minX, minY, maxX, maxY } : null;
     }
 
     private record WavPcmData(int sampleRate, short[] samples) {}

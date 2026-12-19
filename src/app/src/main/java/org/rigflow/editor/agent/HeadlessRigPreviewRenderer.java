@@ -1,5 +1,6 @@
 package org.rigflow.editor.agent;
 
+import org.rigflow.editor.autorig.AutoRigTemplateEngine;
 import org.rigflow.editor.deform.WarpDeformer;
 import org.rigflow.editor.deform.WarpDeformerManager;
 import org.rigflow.editor.live.StagePostProcessConfig;
@@ -15,8 +16,10 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.Shape;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Line2D;
+import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -113,6 +116,16 @@ public final class HeadlessRigPreviewRenderer {
             float cx = w * 0.5f;
             float cy = h * 0.72f;
             float scale = Math.max(0.05f, opts.scale());
+            if (skeleton != null) {
+                float[] yBounds = computeVerticalWorldBounds(skeleton);
+                if (yBounds != null) {
+                    float minWorldY = yBounds[0];
+                    float maxWorldY = yBounds[1];
+                    if (cy - maxWorldY * scale < 16.0f && minWorldY >= -64.0f) {
+                        cy = Math.min(h * 0.94f, maxWorldY * scale + 16.0f);
+                    }
+                }
+            }
 
             if (opts.drawGrid() && bgMode == StagePostProcessConfig.OutputMode.NORMAL && !opts.transparentBg()) {
                 g.setColor(new Color(0x1E293B));
@@ -131,21 +144,19 @@ public final class HeadlessRigPreviewRenderer {
                     AttachmentModel att = slot.activeAttachment;
                     if (att == null) continue;
                     BoneModel bone = slot.bone;
-                    float[] bo = bone != null ? worldOrigin(bone) : new float[] { 0, 0 };
-                    float boneRotDeg = bone != null ? worldRotation(bone) : 0.0f;
-                    float[] boneScale = bone != null ? worldScale(bone) : new float[] { 1, 1 };
-                    float sx = cx + bo[0] * scale;
-                    float sy = cy - bo[1] * scale;
+                    AutoRigTemplateEngine.BoneWorldTransform tf = AutoRigTemplateEngine.computeWorldTransform(bone, true);
 
                     if (att instanceof RegionAttachmentModel reg) {
                         BufferedImage sprite = ro.drawSlotTextures()
                                 ? loadPng(skeleton, ro.imagesRoot(), reg.imagePath, reg.name, slot.name)
                                 : null;
-                        float rw = Math.max(8.0f, reg.width * reg.scaleX * Math.abs(boneScale[0]) * scale);
-                        float rh = Math.max(8.0f, reg.height * reg.scaleY * Math.abs(boneScale[1]) * scale);
-                        float px = sx + reg.x * scale;
-                        float py = sy - reg.y * scale;
-                        float totalRotRad = (float) Math.toRadians(-(boneRotDeg + reg.rotation));
+                        float rw = Math.max(8.0f, reg.width * reg.scaleX * Math.abs(tf.worldScaleX()) * scale);
+                        float rh = Math.max(8.0f, reg.height * reg.scaleY * Math.abs(tf.worldScaleY()) * scale);
+                        float wx = tf.localToWorldX(reg.x, reg.y);
+                        float wy = tf.localToWorldY(reg.x, reg.y);
+                        float px = cx + wx * scale;
+                        float py = cy - wy * scale;
+                        float totalRotRad = (float) Math.toRadians(-(tf.worldRotation() + reg.rotation));
                         AffineTransform saved = g.getTransform();
                         g.translate(px, py);
                         g.rotate(totalRotRad);
@@ -160,26 +171,50 @@ public final class HeadlessRigPreviewRenderer {
                         }
                         g.setTransform(saved);
                     } else if (att instanceof MeshAttachmentModel mesh && mesh.triangles != null && mesh.triangles.size >= 3) {
-                        g.setColor(new Color(0x34D39955, true));
+                        BufferedImage sprite = ro.drawSlotTextures()
+                                ? loadPng(skeleton, ro.imagesRoot(), mesh.imagePath, mesh.name, slot.name)
+                                : null;
+                        boolean canTexture = sprite != null && mesh.regionUvs != null && mesh.regionUvs.size >= mesh.vertices.size;
+                        float imgW = canTexture ? Math.max(1.0f, sprite.getWidth() - 1.0f) : 1.0f;
+                        float imgH = canTexture ? Math.max(1.0f, sprite.getHeight() - 1.0f) : 1.0f;
+
                         for (int ti = 0; ti + 2 < mesh.triangles.size; ti += 3) {
                             int i0 = mesh.triangles.get(ti) * 2;
                             int i1 = mesh.triangles.get(ti + 1) * 2;
                             int i2 = mesh.triangles.get(ti + 2) * 2;
-                            if (i2 + 1 >= mesh.vertices.size) continue;
-                            int[] xs = {
-                                Math.round(sx + mesh.vertices.get(i0) * scale),
-                                Math.round(sx + mesh.vertices.get(i1) * scale),
-                                Math.round(sx + mesh.vertices.get(i2) * scale)
-                            };
-                            int[] ys = {
-                                Math.round(sy - mesh.vertices.get(i0 + 1) * scale),
-                                Math.round(sy - mesh.vertices.get(i1 + 1) * scale),
-                                Math.round(sy - mesh.vertices.get(i2 + 1) * scale)
-                            };
-                            g.fillPolygon(xs, ys, 3);
-                            g.setColor(new Color(0x34D399));
-                            g.drawPolygon(xs, ys, 3);
-                            g.setColor(new Color(0x34D39955, true));
+                            if (i0 + 1 >= mesh.vertices.size || i1 + 1 >= mesh.vertices.size || i2 + 1 >= mesh.vertices.size) {
+                                continue;
+                            }
+                            float x0 = cx + tf.localToWorldX(mesh.vertices.get(i0), mesh.vertices.get(i0 + 1)) * scale;
+                            float y0 = cy - tf.localToWorldY(mesh.vertices.get(i0), mesh.vertices.get(i0 + 1)) * scale;
+                            float x1 = cx + tf.localToWorldX(mesh.vertices.get(i1), mesh.vertices.get(i1 + 1)) * scale;
+                            float y1 = cy - tf.localToWorldY(mesh.vertices.get(i1), mesh.vertices.get(i1 + 1)) * scale;
+                            float x2 = cx + tf.localToWorldX(mesh.vertices.get(i2), mesh.vertices.get(i2 + 1)) * scale;
+                            float y2 = cy - tf.localToWorldY(mesh.vertices.get(i2), mesh.vertices.get(i2 + 1)) * scale;
+
+                            if (canTexture) {
+                                float u0 = mesh.regionUvs.get(i0) * imgW;
+                                float v0 = mesh.regionUvs.get(i0 + 1) * imgH;
+                                float u1 = mesh.regionUvs.get(i1) * imgW;
+                                float v1 = mesh.regionUvs.get(i1 + 1) * imgH;
+                                float u2 = mesh.regionUvs.get(i2) * imgW;
+                                float v2 = mesh.regionUvs.get(i2 + 1) * imgH;
+                                drawTexturedTriangle(g, sprite, u0, v0, u1, v1, u2, v2, x0, y0, x1, y1, x2, y2);
+                                if (opts.drawBones()) {
+                                    g.setStroke(new BasicStroke(0.75f));
+                                    g.setColor(new Color(0x34D39955, true));
+                                    g.draw(new Line2D.Float(x0, y0, x1, y1));
+                                    g.draw(new Line2D.Float(x1, y1, x2, y2));
+                                    g.draw(new Line2D.Float(x2, y2, x0, y0));
+                                }
+                            } else {
+                                int[] xs = { Math.round(x0), Math.round(x1), Math.round(x2) };
+                                int[] ys = { Math.round(y0), Math.round(y1), Math.round(y2) };
+                                g.setColor(new Color(0x34D39955, true));
+                                g.fillPolygon(xs, ys, 3);
+                                g.setColor(new Color(0x34D399));
+                                g.drawPolygon(xs, ys, 3);
+                            }
                         }
                         if (ro.drawWeightHeatmap() && mesh.weighted && mesh.weights != null && mesh.weights.weights != null) {
                             int vCount = mesh.vertices.size / 2;
@@ -194,8 +229,10 @@ public final class HeadlessRigPreviewRenderer {
                                 float t = Math.max(0.0f, Math.min(1.0f, topW));
                                 Color heat = new Color(Math.round(255 * t), Math.round(120 + 135 * (1 - t)), Math.round(255 * (1 - t)));
                                 g.setColor(heat);
-                                int vx = Math.round(sx + mesh.vertices.get(vi * 2) * scale);
-                                int vy = Math.round(sy - mesh.vertices.get(vi * 2 + 1) * scale);
+                                float wx = tf.localToWorldX(mesh.vertices.get(vi * 2), mesh.vertices.get(vi * 2 + 1));
+                                float wy = tf.localToWorldY(mesh.vertices.get(vi * 2), mesh.vertices.get(vi * 2 + 1));
+                                int vx = Math.round(cx + wx * scale);
+                                int vy = Math.round(cy - wy * scale);
                                 g.fillOval(vx - 3, vy - 3, 6, 6);
                             }
                         }
@@ -235,18 +272,18 @@ public final class HeadlessRigPreviewRenderer {
                     g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 10));
                     for (BoneModel b : skeleton.bones) {
                         if (b == null) continue;
-                        float[] o = worldOrigin(b);
-                        float rotRad = (float) Math.toRadians(worldRotation(b));
+                        AutoRigTemplateEngine.BoneWorldTransform tf = AutoRigTemplateEngine.computeWorldTransform(b, true);
+                        float rotRad = (float) Math.toRadians(tf.worldRotation());
                         float len = Math.max(12.0f, b.length) * scale;
-                        float x0 = cx + o[0] * scale;
-                        float y0 = cy - o[1] * scale;
+                        float x0 = cx + tf.worldX() * scale;
+                        float y0 = cy - tf.worldY() * scale;
                         float x1 = x0 + (float) Math.cos(rotRad) * len;
                         float y1 = y0 - (float) Math.sin(rotRad) * len;
                         if (b.parent != null) {
-                            float[] po = worldOrigin(b.parent);
+                            AutoRigTemplateEngine.BoneWorldTransform ptf = AutoRigTemplateEngine.computeWorldTransform(b.parent, true);
                             g.setStroke(new BasicStroke(1.0f));
                             g.setColor(new Color(0x64748B));
-                            g.draw(new Line2D.Float(cx + po[0] * scale, cy - po[1] * scale, x0, y0));
+                            g.draw(new Line2D.Float(cx + ptf.worldX() * scale, cy - ptf.worldY() * scale, x0, y0));
                         }
                         g.setStroke(new BasicStroke(2.2f));
                         g.setColor(new Color(0x22D3EE));
@@ -294,38 +331,89 @@ public final class HeadlessRigPreviewRenderer {
         return null;
     }
 
-    private static float[] worldOrigin(BoneModel b) {
-        float x = 0.0f, y = 0.0f;
-        BoneModel cur = b;
-        int guard = 0;
-        while (cur != null && guard++ < 256) {
-            x += cur.setupX + cur.animateX;
-            y += cur.setupY + cur.animateY;
-            cur = cur.parent;
+    private static void drawTexturedTriangle(
+            Graphics2D g, BufferedImage sprite,
+            float u0, float v0, float u1, float v1, float u2, float v2,
+            float x0, float y0, float x1, float y1, float x2, float y2) {
+        double du1 = u1 - u0, dv1 = v1 - v0;
+        double du2 = u2 - u0, dv2 = v2 - v0;
+        double det = du1 * dv2 - du2 * dv1;
+        if (Math.abs(det) < 1.0e-4) {
+            return;
         }
-        return new float[] { x, y };
+        double dx1 = x1 - x0, dx2 = x2 - x0;
+        double dy1 = y1 - y0, dy2 = y2 - y0;
+        double m00 = (dx1 * dv2 - dx2 * dv1) / det;
+        double m01 = (dx2 * du1 - dx1 * du2) / det;
+        double m10 = (dy1 * dv2 - dy2 * dv1) / det;
+        double m11 = (dy2 * du1 - dy1 * du2) / det;
+        double m02 = x0 - m00 * u0 - m01 * v0;
+        double m12 = y0 - m10 * u0 - m11 * v0;
+
+        Path2D.Float clipTri = new Path2D.Float();
+        clipTri.moveTo(x0, y0);
+        clipTri.lineTo(x1, y1);
+        clipTri.lineTo(x2, y2);
+        clipTri.closePath();
+
+        Shape prevClip = g.getClip();
+        AffineTransform prevTx = g.getTransform();
+        Object prevAa = g.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
+        try {
+            // Disable shape AA during clipped triangle blit so shared interior edges tile seamlessly;
+            // outer silhouette smoothness is preserved by the sprite's own alpha channel + bilinear filtering.
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+            g.clip(clipTri);
+            g.transform(new AffineTransform(m00, m10, m01, m11, m02, m12));
+            g.drawImage(sprite, 0, 0, null);
+        } finally {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                    prevAa != null ? prevAa : RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setTransform(prevTx);
+            g.setClip(prevClip);
+        }
+    }
+
+    private static float[] computeVerticalWorldBounds(SkeletonModel skeleton) {
+        float minY = Float.POSITIVE_INFINITY;
+        float maxY = Float.NEGATIVE_INFINITY;
+        for (SlotModel slot : skeleton.slots) {
+            if (slot == null || !slot.visible || slot.activeAttachment == null) continue;
+            AutoRigTemplateEngine.BoneWorldTransform tf = AutoRigTemplateEngine.computeWorldTransform(slot.bone, true);
+            AttachmentModel att = slot.activeAttachment;
+            if (att instanceof RegionAttachmentModel reg) {
+                float wy = tf.localToWorldY(reg.x, reg.y);
+                float halfExtent = Math.max(reg.width * Math.abs(reg.scaleX), reg.height * Math.abs(reg.scaleY)) * 0.5f;
+                minY = Math.min(minY, wy - halfExtent);
+                maxY = Math.max(maxY, wy + halfExtent);
+            } else if (att instanceof MeshAttachmentModel mesh && mesh.vertices != null) {
+                for (int i = 0; i + 1 < mesh.vertices.size; i += 2) {
+                    float wy = tf.localToWorldY(mesh.vertices.get(i), mesh.vertices.get(i + 1));
+                    minY = Math.min(minY, wy);
+                    maxY = Math.max(maxY, wy);
+                }
+            }
+        }
+        for (BoneModel b : skeleton.bones) {
+            if (b == null) continue;
+            AutoRigTemplateEngine.BoneWorldTransform tf = AutoRigTemplateEngine.computeWorldTransform(b, true);
+            minY = Math.min(minY, tf.worldY());
+            maxY = Math.max(maxY, tf.worldY());
+        }
+        return Float.isFinite(minY) && Float.isFinite(maxY) ? new float[] { minY, maxY } : null;
+    }
+
+    private static float[] worldOrigin(BoneModel b) {
+        AutoRigTemplateEngine.BoneWorldTransform tf = AutoRigTemplateEngine.computeWorldTransform(b, true);
+        return new float[] { tf.worldX(), tf.worldY() };
     }
 
     private static float worldRotation(BoneModel b) {
-        float r = 0.0f;
-        BoneModel cur = b;
-        int guard = 0;
-        while (cur != null && guard++ < 256) {
-            r += cur.setupRotation + cur.animateRotation;
-            cur = cur.parent;
-        }
-        return r;
+        return AutoRigTemplateEngine.computeWorldTransform(b, true).worldRotation();
     }
 
     private static float[] worldScale(BoneModel b) {
-        float sx = 1.0f, sy = 1.0f;
-        BoneModel cur = b;
-        int guard = 0;
-        while (cur != null && guard++ < 256) {
-            sx *= cur.setupScaleX == 0.0f ? 1.0f : cur.setupScaleX;
-            sy *= cur.setupScaleY == 0.0f ? 1.0f : cur.setupScaleY;
-            cur = cur.parent;
-        }
-        return new float[] { sx, sy };
+        AutoRigTemplateEngine.BoneWorldTransform tf = AutoRigTemplateEngine.computeWorldTransform(b, true);
+        return new float[] { tf.worldScaleX(), tf.worldScaleY() };
     }
 }

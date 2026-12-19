@@ -248,12 +248,22 @@ public final class CrossEngineRuntimeExporter {
                     const cy = height * 0.72;
                     const map = new Map<string, RigFlowBone>(this.bones.map(b => [b.name, b]));
                     const resolve = (b: RigFlowBone): { x: number; y: number; r: number } => {
-                      let x = b.x, y = b.y, r = b.rotation;
-                      if (b.name.toLowerCase().includes("head")) r += (this.params.ParamAngleX ?? 0) * 0.4;
-                      let p = b.parent ? map.get(b.parent) : undefined;
+                      const chain: RigFlowBone[] = [];
+                      let cur: RigFlowBone | undefined = b;
                       let guard = 0;
-                      while (p && guard++ < 64) { x += p.x; y += p.y; r += p.rotation; p = p.parent ? map.get(p.parent) : undefined; }
-                      return { x, y, r };
+                      while (cur && guard++ < 64) { chain.push(cur); cur = cur.parent ? map.get(cur.parent) : undefined; }
+                      chain.reverse();
+                      let wx = 0, wy = 0, wr = 0;
+                      for (const node of chain) {
+                        const rad = (wr * Math.PI) / 180;
+                        const c = Math.cos(rad), s = Math.sin(rad);
+                        wx += c * node.x - s * node.y;
+                        wy += s * node.x + c * node.y;
+                        let lr = node.rotation;
+                        if (node.name.toLowerCase().includes("head")) lr += (this.params.ParamAngleX ?? 0) * 0.4;
+                        wr += lr;
+                      }
+                      return { x: wx, y: wy, r: wr };
                     };
                     ctx.strokeStyle = "#22d3ee";
                     ctx.lineWidth = 3;
@@ -306,10 +316,20 @@ public final class CrossEngineRuntimeExporter {
                       const cx = 256, cy = 368;
                       const map = new Map(BONES.map(b => [b.name, b]));
                       for (const b of BONES) {
-                        let x = b.x, y = b.y, r = b.rotation;
-                        if (b.name.toLowerCase().includes('head')) r += params.ParamAngleX * 0.4;
-                        let p = b.parent ? map.get(b.parent) : null, g = 0;
-                        while (p && g++ < 64) { x += p.x; y += p.y; r += p.rotation; p = p.parent ? map.get(p.parent) : null; }
+                        const chain = [];
+                        let cur = b, g = 0;
+                        while (cur && g++ < 64) { chain.push(cur); cur = cur.parent ? map.get(cur.parent) : null; }
+                        chain.reverse();
+                        let x = 0, y = 0, r = 0;
+                        for (const node of chain) {
+                          const prad = r * Math.PI / 180;
+                          const pc = Math.cos(prad), ps = Math.sin(prad);
+                          x += pc * node.x - ps * node.y;
+                          y += ps * node.x + pc * node.y;
+                          let lr = node.rotation;
+                          if (node.name.toLowerCase().includes('head')) lr += params.ParamAngleX * 0.4;
+                          r += lr;
+                        }
                         const rad = r * Math.PI / 180;
                         const x0 = cx + x, y0 = cy - y;
                         const len = Math.max(16, b.length);

@@ -1,11 +1,16 @@
 package org.rigflow.editor.autorig;
 
+import org.rigflow.editor.model.AttachmentModel;
 import org.rigflow.editor.model.BoneModel;
+import org.rigflow.editor.model.MeshAttachmentModel;
+import org.rigflow.editor.model.RegionAttachmentModel;
 import org.rigflow.editor.model.SkeletonModel;
 import org.rigflow.editor.model.SlotModel;
 import org.rigflow.editor.physics.SpringPhysicsConfig;
 import org.rigflow.editor.physics.SpringPhysicsManager;
 import org.rigflow.editor.puppet.PuppetRigManager;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -26,6 +31,37 @@ public final class AutoRigTemplateEngine {
     }
 
     public record RigReport(Template template, int bonesCreated, int slotsBound, int physicsChainsAdded, boolean vtuberParamsInitialized) {}
+
+    /** 2D affine world transform for a bone in RigFlow's Y-up right-handed coordinate space. */
+    public record BoneWorldTransform(
+            float a, float b, float c, float d,
+            float worldX, float worldY,
+            float worldRotation,
+            float worldScaleX, float worldScaleY) {
+        public static final BoneWorldTransform IDENTITY =
+                new BoneWorldTransform(1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f);
+
+        public float localToWorldX(float lx, float ly) {
+            return a * lx + b * ly + worldX;
+        }
+
+        public float localToWorldY(float lx, float ly) {
+            return c * lx + d * ly + worldY;
+        }
+
+        public float[] worldToLocal(float wx, float wy) {
+            float dx = wx - worldX;
+            float dy = wy - worldY;
+            float det = a * d - b * c;
+            if (Math.abs(det) < 1.0e-6f) {
+                return new float[] { dx, dy };
+            }
+            return new float[] {
+                    (d * dx - b * dy) / det,
+                    (-c * dx + a * dy) / det
+            };
+        }
+    }
 
     private AutoRigTemplateEngine() {}
 
@@ -104,7 +140,7 @@ public final class AutoRigTemplateEngine {
                 String targetBone = matchSemanticBoneName(slot.name);
                 BoneModel bm = targetBone != null ? byName.get(targetBone) : null;
                 if (bm != null) {
-                    slot.bone = bm;
+                    rebindSlotPreservingWorldTransform(slot, bm);
                     bound++;
                 }
             }
@@ -145,7 +181,7 @@ public final class AutoRigTemplateEngine {
     public static String matchSemanticBoneName(String rawName) {
         if (rawName == null || rawName.isBlank()) return null;
         String n = rawName.toLowerCase(Locale.ROOT);
-        if (containsAny(n, "hair_front", "bangs", "앞머리")) return "hair_front";
+        if (containsAny(n, "hair_front", "front_hair", "bangs", "앞머리")) return "hair_front";
         if (containsAny(n, "hair_side_l", "side_hair_l", "왼쪽옆머리")) return "hair_side_L";
         if (containsAny(n, "hair_side_r", "side_hair_r", "오른쪽옆머리")) return "hair_side_R";
         if (containsAny(n, "hair_back", "back_hair", "뒷머리", "hair", "머리칼")) return "hair_back";
@@ -185,9 +221,122 @@ public final class AutoRigTemplateEngine {
         b.setupX = x;
         b.setupY = y;
         b.setupRotation = rot;
+        b.animateX = x;
+        b.animateY = y;
+        b.animateRotation = rot;
         b.length = length;
+        b.index = sk.bones.size;
         sk.bones.add(b);
         byName.put(name, b);
         return 1;
+    }
+
+    /** Computes full 2D forward-kinematics world transform from root down to {@code bone}. */
+    public static BoneWorldTransform computeWorldTransform(BoneModel bone, boolean useAnimatePose) {
+        if (bone == null) {
+            return BoneWorldTransform.IDENTITY;
+        }
+        List<BoneModel> chain = new ArrayList<>(16);
+        BoneModel cur = bone;
+        int guard = 0;
+        while (cur != null && guard++ < 256) {
+            chain.add(cur);
+            cur = cur.parent;
+        }
+        Collections.reverse(chain);
+
+        float pa = 1.0f, pb = 0.0f, pc = 0.0f, pd = 1.0f;
+        float pwx = 0.0f, pwy = 0.0f;
+        float pRot = 0.0f;
+        float pSx = 1.0f, pSy = 1.0f;
+
+        for (BoneModel node : chain) {
+            boolean animActive = useAnimatePose && (
+                    node.animateX != 0.0f || node.animateY != 0.0f || node.animateRotation != 0.0f
+                            || node.animateScaleX != 1.0f || node.animateScaleY != 1.0f);
+            float lx = animActive ? node.animateX : node.setupX;
+            float ly = animActive ? node.animateY : node.setupY;
+            float lrot = animActive ? node.animateRotation : node.setupRotation;
+            float lsx = animActive
+                    ? (node.animateScaleX == 0.0f ? 1.0f : node.animateScaleX)
+                    : (node.setupScaleX == 0.0f ? 1.0f : node.setupScaleX);
+            float lsy = animActive
+                    ? (node.animateScaleY == 0.0f ? 1.0f : node.animateScaleY)
+                    : (node.setupScaleY == 0.0f ? 1.0f : node.setupScaleY);
+
+            float nwx = pa * lx + pb * ly + pwx;
+            float nwy = pc * lx + pd * ly + pwy;
+
+            double rad = Math.toRadians(lrot);
+            float cos = (float) Math.cos(rad);
+            float sin = (float) Math.sin(rad);
+            float la = cos * lsx;
+            float lb = -sin * lsy;
+            float lc = sin * lsx;
+            float ld = cos * lsy;
+
+            float na = pa * la + pb * lc;
+            float nb = pa * lb + pb * ld;
+            float nc = pc * la + pd * lc;
+            float nd = pc * lb + pd * ld;
+
+            pa = na; pb = nb; pc = nc; pd = nd;
+            pwx = nwx; pwy = nwy;
+            pRot += lrot;
+            pSx *= lsx;
+            pSy *= lsy;
+        }
+        return new BoneWorldTransform(pa, pb, pc, pd, pwx, pwy, pRot, pSx, pSy);
+    }
+
+    /**
+     * Rebinds {@code slot} to {@code targetBone} while converting its active attachment's
+     * local transform/vertices from the previous bone's space into {@code targetBone}'s local space
+     * so visual world placement is preserved seamlessly.
+     */
+    public static void rebindSlotPreservingWorldTransform(SlotModel slot, BoneModel targetBone) {
+        if (slot == null || targetBone == null) {
+            return;
+        }
+        BoneModel oldBone = slot.bone;
+        if (oldBone == targetBone) {
+            return;
+        }
+        AttachmentModel att = slot.activeAttachment;
+        if (att != null) {
+            BoneWorldTransform oldTf = computeWorldTransform(oldBone, false);
+            BoneWorldTransform newTf = computeWorldTransform(targetBone, false);
+            if (att instanceof RegionAttachmentModel reg) {
+                float wx = oldTf.localToWorldX(reg.x, reg.y);
+                float wy = oldTf.localToWorldY(reg.x, reg.y);
+                float[] local = newTf.worldToLocal(wx, wy);
+                reg.x = local[0];
+                reg.y = local[1];
+                float worldRot = oldTf.worldRotation() + reg.rotation;
+                reg.rotation = normalizeAngleDeg(worldRot - newTf.worldRotation());
+                if (Math.abs(newTf.worldScaleX()) > 1.0e-4f) {
+                    reg.scaleX = (reg.scaleX * oldTf.worldScaleX()) / newTf.worldScaleX();
+                }
+                if (Math.abs(newTf.worldScaleY()) > 1.0e-4f) {
+                    reg.scaleY = (reg.scaleY * oldTf.worldScaleY()) / newTf.worldScaleY();
+                }
+            } else if (att instanceof MeshAttachmentModel mesh && mesh.vertices != null) {
+                for (int i = 0; i + 1 < mesh.vertices.size; i += 2) {
+                    float wx = oldTf.localToWorldX(mesh.vertices.get(i), mesh.vertices.get(i + 1));
+                    float wy = oldTf.localToWorldY(mesh.vertices.get(i), mesh.vertices.get(i + 1));
+                    float[] local = newTf.worldToLocal(wx, wy);
+                    mesh.vertices.set(i, local[0]);
+                    mesh.vertices.set(i + 1, local[1]);
+                }
+            }
+        }
+        slot.bone = targetBone;
+    }
+
+    private static float normalizeAngleDeg(float deg) {
+        float r = deg % 360.0f;
+        if (r > 180.0f) r -= 360.0f;
+        if (r <= -180.0f) r += 360.0f;
+        return r;
     }
 }

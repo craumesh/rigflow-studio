@@ -2,16 +2,25 @@ package org.rigflow.editor.agent;
 
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
+import org.rigflow.editor.autorig.AutoRigTemplateEngine;
 import org.rigflow.editor.deform.SoaDeformBatch;
 import org.rigflow.editor.deform.WarpDeformer;
 import org.rigflow.editor.deform.WarpDeformerManager;
 import org.rigflow.editor.importer.layered.LayerNode;
 import org.rigflow.editor.importer.layered.PsdBinaryReader;
+import org.rigflow.editor.model.BoneModel;
+import org.rigflow.editor.model.MeshAttachmentModel;
+import org.rigflow.editor.model.RegionAttachmentModel;
+import org.rigflow.editor.model.SkeletonModel;
+import org.rigflow.editor.model.SlotModel;
 import org.rigflow.editor.nla.MotionStudioPanel;
+import org.rigflow.editor.physics.SpringPhysicsConfig;
+import org.rigflow.editor.physics.SpringPhysicsManager;
 import org.rigflow.editor.pipeline.ModernMediaExportBridge;
 import org.rigflow.editor.pose.PoseLibraryManager;
 import org.rigflow.editor.project.io.ProjectSidecarStore;
 import org.rigflow.editor.puppet.PuppetRigManager;
+import org.rigflow.editor.runtime.animation.RotateTimeline;
 import org.rigflow.test.Test;
 import org.rigflow.test.TestFixtures;
 import java.awt.image.BufferedImage;
@@ -257,6 +266,179 @@ public class AutonomousE2ePipelineAndPerfTest {
                 }
             }
         }
+    }
+
+    @Test
+    public void forwardKinematicsSlotRebindSmartMeshPuppetAndToolErgonomics() throws Exception {
+        TestFixtures.headless(() -> {
+            Path ws = Files.createTempDirectory("rigflow-proto-regress");
+            PoseLibraryManager.clear();
+            MotionStudioPanel.clearAll();
+            WarpDeformerManager.clear();
+            PuppetRigManager.clear();
+            SpringPhysicsManager.clear();
+            try {
+                // Create 2 colored layers in a 512x512 PSD ("head" and "front_hair")
+                byte[] headRgba = new byte[120 * 120 * 4];
+                for (int i = 0; i < 120 * 120; i++) {
+                    headRgba[i * 4] = (byte) 255;
+                    headRgba[i * 4 + 1] = (byte) 220;
+                    headRgba[i * 4 + 2] = (byte) 196;
+                    headRgba[i * 4 + 3] = (byte) 255;
+                }
+                byte[] hairRgba = new byte[100 * 60 * 4];
+                for (int i = 0; i < 100 * 60; i++) {
+                    hairRgba[i * 4] = 40;
+                    hairRgba[i * 4 + 1] = 80;
+                    hairRgba[i * 4 + 2] = (byte) 180;
+                    hairRgba[i * 4 + 3] = (byte) 255;
+                }
+                List<LayerNode> layers = List.of(
+                        new LayerNode("head", "", 196, 80, 120, 120, 1.0f, true, "norm", false, false, headRgba),
+                        new LayerNode("front_hair", "", 206, 60, 100, 60, 1.0f, true, "norm", false, false, hairRgba));
+                Files.write(ws.resolve("char.psd"), PsdBinaryReader.writeMinimalPsd(512, 512, layers, false));
+
+                AgentSession session = new AgentSession(ws);
+                McpJsonRpcServer mcp = new McpJsonRpcServer(session);
+
+                callToolOk(mcp, 1, "project.create", "{\"name\":\"ProtoCheck\",\"fps\":60}");
+                callToolOk(mcp, 2, "import.psd_or_kra", "{\"path\":\"char.psd\",\"imagesDir\":\"layers\"}");
+
+                SkeletonModel sk = session.ensureActiveSkeleton(null);
+                SlotModel headSlot = sk.findSlot("head");
+                RegionAttachmentModel headRegBefore = (RegionAttachmentModel) headSlot.activeAttachment;
+                float origWorldX = headRegBefore.x;
+                float origWorldY = headRegBefore.y;
+
+                callToolOk(mcp, 3, "rig.apply_template", "{\"template\":\"VTUBER_BUST_25D\",\"height\":450,\"bindSlots\":true,\"attachPhysics\":true}");
+
+                // 1) Verify 2D FK bone hierarchy stands upright (neck/head along +Y, not +X)
+                BoneModel neck = sk.findBone("neck");
+                BoneModel headBone = sk.findBone("head");
+                BoneModel eyeL = sk.findBone("eye_L");
+                BoneModel eyeR = sk.findBone("eye_R");
+                var neckTf = AutoRigTemplateEngine.computeWorldTransform(neck, false);
+                var headTf = AutoRigTemplateEngine.computeWorldTransform(headBone, false);
+                var eyeLTf = AutoRigTemplateEngine.computeWorldTransform(eyeL, false);
+                var eyeRTf = AutoRigTemplateEngine.computeWorldTransform(eyeR, false);
+                assertTrue("neck worldX near 0 (" + neckTf.worldX() + ")", Math.abs(neckTf.worldX()) < 0.01f);
+                assertTrue("neck worldY upright (" + neckTf.worldY() + ")", Math.abs(neckTf.worldY() - 247.5f) < 0.1f);
+                assertTrue("head worldX near 0 (" + headTf.worldX() + ")", Math.abs(headTf.worldX()) < 0.01f);
+                assertTrue("head worldY upright (" + headTf.worldY() + ")", Math.abs(headTf.worldY() - 283.5f) < 0.1f);
+                assertTrue("eyes symmetric across X", Math.abs(eyeLTf.worldX() + eyeRTf.worldX()) < 0.01f && eyeLTf.worldX() < 0);
+
+                // 2) Verify slot rebinding preserved world position & upright rotation, and front_hair matched hair_front
+                assertEquals("head slot bound to head bone", "head", headSlot.bone.name);
+                assertEquals("front_hair slot bound to hair_front bone", "hair_front", sk.findSlot("front_hair").bone.name);
+                float reboundWX = headTf.localToWorldX(headRegBefore.x, headRegBefore.y);
+                float reboundWY = headTf.localToWorldY(headRegBefore.x, headRegBefore.y);
+                assertTrue("head slot worldX preserved", Math.abs(reboundWX - origWorldX) < 0.1f);
+                assertTrue("head slot worldY preserved", Math.abs(reboundWY - origWorldY) < 0.1f);
+                assertTrue("head slot world rotation preserved (0 deg)",
+                        Math.abs(((headTf.worldRotation() + headRegBefore.rotation) % 360.0f)) < 0.1f);
+
+                // 3) Verify mesh.generate_smart_mesh resolves PNG, keeps head bone binding, and stays aligned in world space
+                callToolOk(mcp, 4, "mesh.generate_smart_mesh", "{\"slot\":\"head\",\"interiorStep\":20}");
+                assertEquals("smart mesh keeps head bone", "head", headSlot.bone.name);
+                assertTrue("head is now MeshAttachmentModel", headSlot.activeAttachment instanceof MeshAttachmentModel);
+                MeshAttachmentModel headMesh = (MeshAttachmentModel) headSlot.activeAttachment;
+                assertEquals("smart mesh preserved imagePath", "head", headMesh.imagePath);
+                assertTrue("smart mesh generated from 120x120 PNG (vertices=" + (headMesh.vertices.size / 2) + ")",
+                        headMesh.vertices.size / 2 >= 10);
+                float minWX = Float.POSITIVE_INFINITY, maxWX = Float.NEGATIVE_INFINITY;
+                float minWY = Float.POSITIVE_INFINITY, maxWY = Float.NEGATIVE_INFINITY;
+                int vc = headMesh.vertices.size / 2;
+                for (int i = 0; i < vc; i++) {
+                    float wx = headTf.localToWorldX(headMesh.vertices.get(i * 2), headMesh.vertices.get(i * 2 + 1));
+                    float wy = headTf.localToWorldY(headMesh.vertices.get(i * 2), headMesh.vertices.get(i * 2 + 1));
+                    minWX = Math.min(minWX, wx);
+                    maxWX = Math.max(maxWX, wx);
+                    minWY = Math.min(minWY, wy);
+                    maxWY = Math.max(maxWY, wy);
+                }
+                float centerWX = (minWX + maxWX) * 0.5f;
+                float centerWY = (minWY + maxWY) * 0.5f;
+                assertTrue("smart mesh bbox center worldX aligned (" + centerWX + " vs " + origWorldX + ")",
+                        Math.abs(centerWX - origWorldX) < 1.0f);
+                assertTrue("smart mesh bbox center worldY aligned (" + centerWY + " vs " + origWorldY + ")",
+                        Math.abs(centerWY - origWorldY) < 1.0f);
+
+                // 4) Verify puppet.bind_keyforms creates unique IDs, composes multiple bindings on same bone, and plural params work
+                callToolOk(mcp, 5, "puppet.bind_keyforms", "{\"param\":\"ParamAngleX\",\"targetBone\":\"head\",\"minDx\":-12,\"maxDx\":12,\"minRot\":-10,\"maxRot\":10}");
+                callToolOk(mcp, 6, "puppet.bind_keyforms", "{\"param\":\"ParamAngleY\",\"targetBone\":\"head\",\"minDy\":-8,\"maxDy\":8,\"minRot\":-4,\"maxRot\":4}");
+                callToolOk(mcp, 7, "puppet.bind_keyforms", "{\"param\":\"ParamMouthOpenY\",\"targetBone\":\"mouth\",\"maxDy\":-6}");
+                assertEquals("all 3 distinct puppet bindings preserved", 3, PuppetRigManager.allBindings().size());
+
+                callToolOk(mcp, 8, "puppet.set_params_and_expression",
+                        "{\"params\":{\"ParamAngleX\":30,\"ParamAngleY\":30,\"ParamMouthOpenY\":1.0},\"apply\":true}");
+                assertTrue("ParamAngleX applied", Math.abs(PuppetRigManager.getParameterValue("ParamAngleX") - 30.0f) < 0.01f);
+                assertTrue("head animateX composed (+12)", Math.abs((headBone.animateX - headBone.setupX) - 12.0f) < 0.1f);
+                assertTrue("head animateY composed (+8)", Math.abs((headBone.animateY - headBone.setupY) - 8.0f) < 0.1f);
+                assertTrue("head animateRot composed (+14)", Math.abs((headBone.animateRotation - headBone.setupRotation) - 14.0f) < 0.1f);
+                BoneModel mouthBone = sk.findBone("mouth");
+                assertTrue("mouth unipolar ParamMouthOpenY applied (-6)", Math.abs((mouthBone.animateY - mouthBone.setupY) + 6.0f) < 0.1f);
+
+                // 5) Verify deform.create_warp, physics.add_spring_chain, nla.configure_sequence, animation.set_keyframes ergonomics
+                callToolOk(mcp, 9, "deform.create_warp", "{\"id\":\"head_lattice\",\"slot\":\"head\",\"cols\":4,\"rows\":4}");
+                WarpDeformer warp = WarpDeformerManager.get("head_lattice");
+                assertNotNull("warp created", warp);
+                assertTrue("warp records target slot", warp.targetSlotNames.contains("head"));
+                assertTrue("warp auto-positioned near head worldY (" + warp.restY + ")", warp.restY > 250.0f);
+
+                callToolOk(mcp, 10, "physics.add_spring_chain", "{\"id\":\"side_hair\",\"bones\":[\"hair_side_L\",\"hair_side_R\"],\"preset\":\"HAIR_SILKY\"}");
+                SpringPhysicsConfig physCfg = SpringPhysicsManager.forSkeleton(sk.name).stream()
+                        .filter(c -> "side_hair".equals(c.id())).findFirst().orElse(null);
+                assertNotNull("spring chain created", physCfg);
+                assertEquals("both bones registered in spring chain", List.of("hair_side_L", "hair_side_R"), physCfg.boneNames());
+
+                callToolOk(mcp, 11, "animation.set_keyframes",
+                        "{\"animation\":\"nod\",\"bone\":\"head\",\"times\":[0,0.5,1.0,1.5,2.0],\"values\":[0,4,0,-4,0]}");
+                RotateTimeline nodRt = (RotateTimeline) sk.animations.first().animation.timelines.first();
+                assertEquals("5 keyframes written from times/values", 5, nodRt.frames.length / 2);
+
+                callToolOk(mcp, 12, "nla.configure_sequence", "{\"track\":\"base\",\"clip\":\"nod\",\"start\":0,\"duration\":2}");
+                assertEquals("NLA track alias applied", "base", MotionStudioPanel.sequencer().tracks().get(0).id);
+                assertEquals("NLA clip alias applied", "nod", MotionStudioPanel.sequencer().tracks().get(0).clips.get(0).animationName());
+
+                // 5b) Verify FABRIK IK + mirror_apply pose keeps vertical spine upright, physics bake writes keys, and state machine persists
+                callToolOk(mcp, 14, "ik.create_fabrik", "{\"name\":\"spine_ik\",\"startBone\":\"torso\",\"chainLength\":3,\"targetBone\":\"ik_tgt\"}");
+                callToolOk(mcp, 15, "pose.save_or_apply", "{\"action\":\"save\",\"name\":\"rest\"}");
+                callToolOk(mcp, 16, "pose.save_or_apply", "{\"action\":\"mirror_apply\",\"name\":\"rest\",\"blend\":0.5}");
+                assertTrue("torso stays upright after mirror_apply (" + sk.findBone("torso").setupRotation + ")",
+                        Math.abs(sk.findBone("torso").setupRotation - 90.0f) < 0.1f);
+                String bakeResp = callToolOk(mcp, 17, "physics.bake_to_animation", "{\"animation\":\"phys_bake\",\"durationSec\":0.5,\"fps\":20}");
+                assertFalse("physics bake wrote real keyframes: " + bakeResp, bakeResp.contains("\"bakedKeys\":0"));
+                String smResp = callToolOk(mcp, 18, "state_machine.configure",
+                        "{\"json\":\"{\\\"states\\\":[{\\\"id\\\":\\\"idle\\\",\\\"animation\\\":\\\"nod\\\"},{\\\"id\\\":\\\"talk\\\",\\\"animation\\\":\\\"nod\\\"}],\\\"transitions\\\":[{\\\"from\\\":\\\"idle\\\",\\\"to\\\":\\\"talk\\\",\\\"param\\\":\\\"talking\\\",\\\"value\\\":true}]}\"}");
+                assertTrue("state_machine activeState applied: " + smResp,
+                        smResp.contains("activeState") && smResp.contains("idle"));
+
+                // 6) Verify chroma render draws textured smart mesh on pure green with no wireframe clutter
+                callToolOk(mcp, 13, "render.preview_snapshot",
+                        "{\"outputPath\":\"chroma.png\",\"imagesDir\":\"layers\",\"backgroundMode\":\"CHROMA_GREEN\",\"drawBones\":false,\"drawGrid\":false,\"showWarpGrid\":false,\"width\":512,\"height\":512}");
+                BufferedImage chroma = ImageIO.read(ws.resolve("chroma.png").toFile());
+                assertNotNull("chroma.png readable", chroma);
+                int skinPixels = 0;
+                for (int y = 0; y < chroma.getHeight(); y += 2) {
+                    for (int x = 0; x < chroma.getWidth(); x += 2) {
+                        int rgb = chroma.getRGB(x, y);
+                        int r = (rgb >>> 16) & 0xFF, g = (rgb >>> 8) & 0xFF, b = rgb & 0xFF;
+                        if (r > 230 && g > 200 && b > 170) skinPixels++;
+                    }
+                }
+                assertTrue("textured smart mesh head visible in chroma render (skinPixels=" + skinPixels + ")", skinPixels > 200);
+            } finally {
+                PoseLibraryManager.clear();
+                MotionStudioPanel.clearAll();
+                WarpDeformerManager.clear();
+                PuppetRigManager.clear();
+                SpringPhysicsManager.clear();
+                ProjectSidecarStore.activateProject(null);
+                ProjectSidecarStore.clearAllManagers();
+                TestFixtures.deleteRecursively(ws.toFile());
+            }
+            return null;
+        });
     }
 
     private static String callToolOk(McpJsonRpcServer mcp, int id, String name, String argsJson) {

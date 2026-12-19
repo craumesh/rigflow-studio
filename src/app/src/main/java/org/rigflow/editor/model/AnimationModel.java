@@ -2,7 +2,6 @@ package org.rigflow.editor.model;
 
 import com.badlogic.gdx.utils.Array;
 import org.rigflow.editor.action.DeferredAction;
-import org.rigflow.editor.action.edit.AnimationSummaryRebuildAction;
 import org.rigflow.editor.app.EditorGlobals;
 import org.rigflow.editor.project.io.LegacyFlipYTimeline;
 import org.rigflow.editor.project.io.ProjectIO;
@@ -58,7 +57,16 @@ public final class AnimationModel extends EditorModelBase implements Duplicatabl
     public int legacyId;
     public TimelineGroupModel summaryGroup;
     public final EditorAnimation animation = new EditorAnimation(this);
-    public final DeferredAction summaryRebuildAction = new AnimationSummaryRebuildAction(this, true);
+    public final DeferredAction summaryRebuildAction = createSummaryRebuildAction(this);
+
+    private static DeferredAction createSummaryRebuildAction(AnimationModel model) {
+        try {
+            Class<?> cls = Class.forName("org.rigflow.editor.action.edit.AnimationSummaryRebuildAction");
+            return (DeferredAction) cls.getDeclaredConstructor(AnimationModel.class, boolean.class).newInstance(model, true);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
 
     public AnimationModel() {
         this.summaryGroup = new TimelineGroupModel();

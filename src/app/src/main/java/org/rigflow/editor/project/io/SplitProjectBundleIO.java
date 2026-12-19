@@ -107,6 +107,10 @@ public final class SplitProjectBundleIO {
         writeAndHash(bundleDir, "sidecars/nla.json", MotionStudioPanel.sequencer().toJson(), checksums);
         writeAndHash(bundleDir, "sidecars/warps.json", WarpDeformerManager.exportJson(), checksums);
         writeAndHash(bundleDir, "sidecars/compositing.json", SlotCompositingManager.exportJson(), checksums);
+        if (!org.rigflow.editor.live.LiveStudioPanel.stateMachine().states().isEmpty()) {
+            writeAndHash(bundleDir, "sidecars/stateMachine.json",
+                    org.rigflow.editor.live.LiveStudioPanel.stateMachine().toJson(), checksums);
+        }
 
         // 4. Optional lossless Kryo snapshot (.rigflow)
         boolean wroteBinary = false;
@@ -196,7 +200,7 @@ public final class SplitProjectBundleIO {
         }
 
         Map<String, String> sidecars = new LinkedHashMap<>();
-        String[] sidecarNames = { "physics", "puppet", "nla", "warps", "compositing" };
+        String[] sidecarNames = { "physics", "puppet", "nla", "warps", "compositing", "stateMachine" };
         for (String sc : sidecarNames) {
             Path f = bundleDir.resolve("sidecars").resolve(sc + ".json");
             if (Files.exists(f)) {
@@ -215,6 +219,8 @@ public final class SplitProjectBundleIO {
                         }
                         case "warps" -> WarpDeformerManager.importJson(json);
                         case "compositing" -> SlotCompositingManager.importJson(json);
+                        case "stateMachine" -> org.rigflow.editor.live.LiveStudioPanel.stateMachine()
+                                .replaceFrom(org.rigflow.editor.live.AnimationStateMachine.fromJson(json));
                     }
                 }
             }
@@ -257,7 +263,7 @@ public final class SplitProjectBundleIO {
             }
         }
         Map<String, String> sidecars = new LinkedHashMap<>();
-        String[] sidecarNames = { "physics", "puppet", "nla", "warps", "compositing" };
+        String[] sidecarNames = { "physics", "puppet", "nla", "warps", "compositing", "stateMachine" };
         for (String sc : sidecarNames) {
             Path f = bundleDir.resolve("sidecars").resolve(sc + ".json");
             if (Files.exists(f)) {
@@ -330,6 +336,9 @@ public final class SplitProjectBundleIO {
                 b.setupX = bn.getFloat("x", 0.0f);
                 b.setupY = bn.getFloat("y", 0.0f);
                 b.setupRotation = bn.getFloat("rotation", 0.0f);
+                b.animateX = b.setupX;
+                b.animateY = b.setupY;
+                b.animateRotation = b.setupRotation;
                 b.length = bn.getFloat("length", 0.0f);
                 sk.bones.add(b);
                 byName.put(b.name, b);
