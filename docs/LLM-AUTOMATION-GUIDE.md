@@ -82,7 +82,7 @@ java -XX:+UseCompactObjectHeaders -jar /path/to/rigflow-launcher.jar --mcp-http 
 | `project.inspect` | Yes | Inspect active project state, skeletons, bones, slots, animations, and sidecars. |
 | `project.undo` | No | Undo the last sidecar/session mutation. |
 | `project.redo` | No | Redo a previously undone sidecar/session mutation. |
-| `render.preview_snapshot` | Yes | Render a headless Java2D PNG snapshot (`imagesDir`, `showWarpGrid`, `showWeights`, `backgroundMode`: `NORMAL`/`TRANSPARENT_ALPHA`/`CHROMA_GREEN`/`CHROMA_MAGENTA`). |
+| `render.preview_snapshot` | Yes | Render a headless Java2D PNG snapshot (`imagesDir`, `showWarpGrid`, `showWeights`, `backgroundMode`: `NORMAL`/`TRANSPARENT_ALPHA`/`CHROMA_GREEN`/`CHROMA_MAGENTA`). Optional `viewBounds` (`[minX,minY,maxX,maxY]`, world units) fixes the camera so snapshots of different poses line up pixel for pixel; size is limited to 64..2048 and the result reports the size written. |
 
 ### Import & Asset Pipeline (4)
 | Tool | Read-only | Purpose |
@@ -106,7 +106,7 @@ java -XX:+UseCompactObjectHeaders -jar /path/to/rigflow-launcher.jar --mcp-http 
 | `deform.create_warp` | No | Create an `M x N` Free-Form Warp Deformer lattice over target slots. |
 | `deform.sculpt_and_glue` | No | Apply a `SculptBrushEngine` stroke (`GRAB`/`INFLATE`/`PINCH`/`SMOOTH`, `dx`/`dy`, `falloff`, `symmetryX`) and optional `glueTargetSlot` VertexGlue seam stitching. |
 | `driven_key.upsert` | No | Register a curve-driven key rule mapping a source bone/parameter to a target bone property. |
-| `physics.add_spring_chain` | No | Attach a 2D spring physics preset (`HAIR_SILKY`, `HAIR_BOUNCY`, `RIBBON_CAPE`, `SOFT_JIGGLE`, `TAIL_HEAVY`, `EARS_SPRINGY`) to bones. |
+| `physics.add_spring_chain` | No | Attach a 2D spring physics preset (`HAIR_SILKY`, `HAIR_BOUNCY`, `RIBBON_CAPE`, `SOFT_JIGGLE`, `TAIL_HEAVY`, `EARS_SPRINGY`) to bones. Optional overrides on top of the preset: `inertia`, `strength`, `damping`, `mass`, `minAngleDeg`, `maxAngleDeg`, `rotateMix`. |
 | `physics.bake_to_animation` | No | Bake active spring physics simulation into simplified animation keyframes. |
 
 ### VTuber / 2.5D Puppet & Tracking (4)
@@ -134,7 +134,7 @@ java -XX:+UseCompactObjectHeaders -jar /path/to/rigflow-launcher.jar --mcp-http 
 | Tool | Read-only | Purpose |
 | --- | :---: | --- |
 | `rig.validate_and_autofix` | No | Validate active skeleton and optionally apply safe auto-fixes. |
-| `export.asset` | Yes | Export to `glb`, `gltf`, `inochi2d_inp`, `inochi2d_inx` (Inochi2D 0.8: bone node tree, real part meshes, and parameter bindings sampled from the rig at every axis point for bone transforms, warp/mesh deformation, slot opacity and draw order; a 2D binding becomes a vec2 parameter such as `ParamAngleXY`), `rigflow_bundle`, `webp_vp8l`, `webp_anim` (multi-frame RFC 9649 animated WebP), `gif` (animated GIF89a streamed to disk, up to 600 frames; `maxColors`, `dither`, `loopCount`, `alphaThreshold`, `temporalTolerance`; delays under 20 ms are written as 20 ms because browsers slow shorter GIF delays down), or `tight_atlas_plan`. Animated formats take an `animation` or a `puppetTrack` (`[{"t":sec,"params":{...}}]`) and an optional `viewBounds` (`[minX,minY,maxX,maxY]` in world units) that locks the camera to a fixed shot such as a VTuber bust-up. |
+| `export.asset` | Yes | Export to `glb`, `gltf`, `inochi2d_inp`, `inochi2d_inx` (Inochi2D 0.8: bone node tree, real part meshes, and parameter bindings sampled from the rig at every axis point for bone transforms, warp/mesh deformation, slot opacity and draw order; a 2D binding becomes a vec2 parameter such as `ParamAngleXY`), `rigflow_bundle`, `webp_vp8l`, `webp_anim` (multi-frame RFC 9649 animated WebP), `gif` (animated GIF89a streamed to disk, up to 600 frames; out-of-range size or frame count is clamped and reported in `warnings`; `maxColors`, `dither`, `loopCount`, `alphaThreshold`, `temporalTolerance`; delays under 20 ms are written as 20 ms because browsers slow shorter GIF delays down), or `tight_atlas_plan`. Animated formats take an `animation` or a `puppetTrack` (`[{"t":sec,"params":{...}}]`) and an optional `viewBounds` (`[minX,minY,maxX,maxY]` in world units) that locks the camera to a fixed shot such as a VTuber bust-up. |
 | `workflow.run_recipe` | No | Execute a built-in workflow template (`psd_to_vtuber_inp`, `psd_to_game_glb`, `audio_to_lipsync_puppet`) or inline `recipeJson` with variable substitution. |
 | `plugin.list` | Yes | List loaded `RigFlowPlugin` extensions and priority-ordered `AiInferenceProvider` entries. |
 | `runtime.export_player` | Yes | Export standalone starter runtime player packages for `unity` (C#), `godot` (GDScript), `web` (TypeScript + HTML5 Canvas2D), or `all`. |

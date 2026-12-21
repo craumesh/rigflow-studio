@@ -628,6 +628,24 @@ public class AutonomousE2ePipelineAndPerfTest {
                     gifReader.dispose();
                 }
                 assertFalse("no partial gif left behind", Files.exists(ws.resolve("tracking.gif.part")));
+                // viewBounds really frames the shot: bounds far from the puppet give an empty (one-colour) frame
+                String clampResp = callToolOk(mcp, 16, "export.asset",
+                        "{\"format\":\"gif\",\"outputPath\":\"empty.gif\",\"width\":5000,\"height\":80,\"frameCount\":2,\"durationMs\":50,\"backgroundMode\":\"NORMAL\",\"viewBounds\":[5000,5000,5100,5100]}");
+                assertTrue("oversize width reported as a warning: " + clampResp, clampResp.contains("clamped to 1024x80"));
+                java.util.function.Function<String, Integer> colours = name -> {
+                    try {
+                        java.awt.image.BufferedImage f = ImageIO.read(ws.resolve(name).toFile());
+                        java.util.Set<Integer> set = new java.util.HashSet<>();
+                        for (int y = 0; y < f.getHeight(); y++) {
+                            for (int x = 0; x < f.getWidth(); x++) set.add(f.getRGB(x, y));
+                        }
+                        return set.size();
+                    } catch (java.io.IOException e) {
+                        throw new RuntimeException(e);
+                    }
+                };
+                assertEquals("far-away viewBounds show only background", 1, (long) colours.apply("empty.gif"));
+                assertTrue("viewBounds on the puppet show it", colours.apply("tracking.gif") > 1);
 
                 // 6) Exact affine region scaling on 90-deg rotated bone (blink = vertical squish, zero 8px mouth inflation!)
                 //    + upper-anchored unipolar ParamEyeLOpen (min=0, default=1, max=1) + live 2-bone IK evaluation!

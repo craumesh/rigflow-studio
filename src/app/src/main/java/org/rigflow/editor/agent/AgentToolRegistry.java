@@ -184,8 +184,8 @@ public final class AgentToolRegistry {
             boolean ok = s.redo();
             return AgentToolResult.success("{\"redone\":" + ok + "}");
         });
-        add("render.preview_snapshot", "render", "Render a headless Java2D PNG snapshot (textures, bones, warp grids, weight heatmaps, chroma/alpha) for visual LLM verification.",
-                obj("{\"outputPath\":{\"type\":\"string\"},\"imagesDir\":{\"type\":\"string\"},\"width\":{\"type\":\"integer\"},\"height\":{\"type\":\"integer\"},\"transparent\":{\"type\":\"boolean\"},\"backgroundMode\":{\"type\":\"string\"},\"drawBones\":{\"type\":\"boolean\"},\"drawGrid\":{\"type\":\"boolean\"},\"showWarpGrid\":{\"type\":\"boolean\"},\"showWeights\":{\"type\":\"boolean\"},\"scale\":{\"type\":\"number\"}}"),
+        add("render.preview_snapshot", "render", "Render a headless Java2D PNG snapshot (textures, bones, warp grids, weight heatmaps, chroma/alpha) for visual LLM verification. Optional viewBounds [minX,minY,maxX,maxY] (world units) fixes the camera so snapshots of different poses line up.",
+                obj("{\"outputPath\":{\"type\":\"string\"},\"imagesDir\":{\"type\":\"string\"},\"width\":{\"type\":\"integer\"},\"height\":{\"type\":\"integer\"},\"transparent\":{\"type\":\"boolean\"},\"backgroundMode\":{\"type\":\"string\"},\"drawBones\":{\"type\":\"boolean\"},\"drawGrid\":{\"type\":\"boolean\"},\"showWarpGrid\":{\"type\":\"boolean\"},\"showWeights\":{\"type\":\"boolean\"},\"scale\":{\"type\":\"number\"},\"viewBounds\":{\"type\":\"array\"}}"),
                 true, (s, a) -> {
             SkeletonModel sk = s.ensureActiveSkeleton(str(a, "skeleton", null));
             Path out = s.resolveSafePath(str(a, "outputPath", "preview.png"));
@@ -201,10 +201,25 @@ public final class AgentToolRegistry {
             var rich = new HeadlessRigPreviewRenderer.RichRenderOptions(
                     base, imgRoot, true, bool(a, "showWarpGrid", true), bool(a, "showWeights", false), bgMode);
             HeadlessRigPreviewRenderer.solveActiveIkConstraints(sk);
-            HeadlessRigPreviewRenderer.renderRichToPng(sk, out, rich);
-            return AgentToolResult.success("{\"png\":\"" + esc(out.toString()) + "\",\"width\":" + base.width()
-                    + ",\"height\":" + base.height() + ",\"backgroundMode\":\"" + bgMode.name() + "\"}",
-                    List.of(), List.of(out.toString()));
+            List<String> warnings = new ArrayList<>();
+            int outW = Math.max(64, Math.min(2048, base.width()));
+            int outH = Math.max(64, Math.min(2048, base.height()));
+            if (outW != base.width() || outH != base.height()) {
+                warnings.add("size " + base.width() + "x" + base.height() + " clamped to " + outW + "x" + outH + " (allowed 64..2048)");
+            }
+            float[] view = readViewBounds(a);
+            float[] camera = null;
+            if (view != null) {
+                float vw = view[2] - view[0], vh = view[3] - view[1];
+                float sc = a.has("scale") ? num(a, "scale", 1.0f) : Math.min(outW / vw, outH / vh);
+                camera = new float[] { outW * 0.5f - (view[0] + view[2]) * 0.5f * sc, outH * 0.5f + (view[1] + view[3]) * 0.5f * sc, sc };
+            }
+            BufferedImage img = HeadlessRigPreviewRenderer.renderRichToImage(sk, rich, camera);
+            if (out.getParent() != null) Files.createDirectories(out.getParent());
+            ImageIO.write(img, "PNG", out.toFile());
+            return AgentToolResult.success("{\"png\":\"" + esc(out.toString()) + "\",\"width\":" + img.getWidth()
+                    + ",\"height\":" + img.getHeight() + ",\"backgroundMode\":\"" + bgMode.name() + "\"}",
+                    warnings, List.of(out.toString()));
         });
 
         // --- 2. Ingestion & Meshes (5) ---
@@ -580,8 +595,8 @@ public final class AgentToolRegistry {
         });
 
         // --- 4. Physics & VTuber Puppet (6) ---
-        add("physics.add_spring_chain", "physics", "Attach a 2D spring physics preset (HAIR_SILKY, HAIR_BOUNCY, RIBBON_CAPE, SOFT_JIGGLE, TAIL_HEAVY, EARS_SPRINGY) to bones.",
-                obj("{\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"bone\":{\"type\":\"string\"},\"bones\":{\"type\":\"array\"},\"preset\":{\"type\":\"string\"}}"),
+        add("physics.add_spring_chain", "physics", "Attach a 2D spring physics preset (HAIR_SILKY, HAIR_BOUNCY, RIBBON_CAPE, SOFT_JIGGLE, TAIL_HEAVY, EARS_SPRINGY) to bones. Optional overrides: inertia, strength, damping, mass, minAngleDeg, maxAngleDeg, rotateMix.",
+                obj("{\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"bone\":{\"type\":\"string\"},\"bones\":{\"type\":\"array\"},\"preset\":{\"type\":\"string\"},\"inertia\":{\"type\":\"number\"},\"strength\":{\"type\":\"number\"},\"damping\":{\"type\":\"number\"},\"mass\":{\"type\":\"number\"},\"minAngleDeg\":{\"type\":\"number\"},\"maxAngleDeg\":{\"type\":\"number\"},\"rotateMix\":{\"type\":\"number\"}}"),
                 false, (s, a) -> {
             SkeletonModel sk = s.ensureActiveSkeleton(str(a, "skeleton", null));
             List<String> chainBones = new ArrayList<>();
@@ -601,7 +616,13 @@ public final class AgentToolRegistry {
             SpringPhysicsConfig.Preset preset = SpringPhysicsConfig.Preset.valueOf(
                     str(a, "preset", "HAIR_SILKY").toUpperCase(Locale.ROOT));
             String id = str(a, "id", "phys_" + chainBones.get(0));
-            SpringPhysicsConfig cfg = SpringPhysicsConfig.fromPreset(id, str(a, "name", id), sk.name, chainBones, preset);
+            SpringPhysicsConfig p = SpringPhysicsConfig.fromPreset(id, str(a, "name", id), sk.name, chainBones, preset);
+            // Optional per-chain tuning on top of the preset (the record's compact constructor clamps every value).
+            SpringPhysicsConfig cfg = new SpringPhysicsConfig(p.id(), p.name(), p.skeletonName(), p.boneNames(), p.enabled(),
+                    p.order(), num(a, "inertia", p.inertia()), num(a, "strength", p.strength()), num(a, "damping", p.damping()),
+                    num(a, "mass", p.mass()), p.gravityX(), p.gravityY(), p.windX(), p.windY(), p.windFrequency(),
+                    num(a, "minAngleDeg", p.minAngleDeg()), num(a, "maxAngleDeg", p.maxAngleDeg()),
+                    num(a, "rotateMix", p.rotateMix()), p.translateMix(), p.scaleMix(), p.limitTranslation(), p.stepRate());
             SpringPhysicsManager.addOrUpdate(cfg);
             return AgentToolResult.success("{\"id\":\"" + esc(cfg.id()) + "\",\"preset\":\"" + preset.name()
                     + "\",\"bones\":" + cfg.boneNames().size() + "}");
@@ -1232,6 +1253,7 @@ public final class AgentToolRegistry {
             Path out = s.resolveSafePath(str(a, "outputPath", "output." + fmt));
             if (out.getParent() != null) Files.createDirectories(out.getParent());
             long bytes;
+            List<String> exportWarnings = new ArrayList<>();
             switch (fmt) {
                 case "glb" -> {
                     byte[] data = Gltf2DExporter.exportGlb(sk, Gltf2DExporter.ExportOptions.defaults());
@@ -1264,7 +1286,7 @@ public final class AgentToolRegistry {
                     bytes = webp.length;
                 }
                 case "webp_anim" -> {
-                    AnimationExportSpec spec = parseAnimationExportSpec(a, 1024, 96);
+                    AnimationExportSpec spec = parseAnimationExportSpec(a, 1024, 96, exportWarnings);
                     List<ModernMediaExportBridge.AnimationFrame> frames = new ArrayList<>(spec.frameCount());
                     renderAnimationExportFrames(sk, a, spec,
                             (argb, ms) -> frames.add(new ModernMediaExportBridge.AnimationFrame(argb, ms)));
@@ -1275,7 +1297,7 @@ public final class AgentToolRegistry {
                 }
                 case "gif", "gif_anim" -> {
                     // Frames stream straight into the file, so memory stays at one frame however long the GIF is.
-                    AnimationExportSpec spec = parseAnimationExportSpec(a, 1024, 600);
+                    AnimationExportSpec spec = parseAnimationExportSpec(a, 1024, 600, exportWarnings);
                     var gifOptions = new HeadlessGifEncoder.Options(
                             (int) num(a, "maxColors", 256), num(a, "dither", 0.5f), (int) num(a, "quantizeSpeed", 3),
                             (int) num(a, "loopCount", 0), spec.transparent(), (int) num(a, "alphaThreshold", 128),
@@ -1285,8 +1307,12 @@ public final class AgentToolRegistry {
                          var gifEnc = new HeadlessGifEncoder(fileOut, spec.width(), spec.height(), gifOptions)) {
                         renderAnimationExportFrames(sk, a, spec, gifEnc::addFrame);
                         gifEnc.finish();
-                    } catch (IOException | RuntimeException e) {
-                        Files.deleteIfExists(partial);
+                    } catch (Throwable e) { // includes OutOfMemoryError: never leave a half-written .part behind
+                        try {
+                            Files.deleteIfExists(partial);
+                        } catch (IOException suppressed) {
+                            e.addSuppressed(suppressed);
+                        }
                         throw e;
                     }
                     Files.move(partial, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
@@ -1338,7 +1364,7 @@ public final class AgentToolRegistry {
                 }
             }
             return AgentToolResult.success("{\"format\":\"" + esc(fmt) + "\",\"path\":\"" + esc(out.toString()) + "\",\"size\":" + bytes + "}",
-                    List.of(), List.of(out.toString()));
+                    exportWarnings, List.of(out.toString()));
         });
         add("workflow.run_recipe", "automation", "Execute a built-in workflow template (psd_to_vtuber_inp, psd_to_game_glb, audio_to_lipsync_puppet) or inline JSON recipe.",
                 obj("{\"template\":{\"type\":\"string\"},\"recipeJson\":{\"type\":\"string\"},\"variables\":{\"type\":\"object\"}}"),
@@ -2661,11 +2687,22 @@ public final class AgentToolRegistry {
         void accept(int[] argb, int durationMs) throws IOException;
     }
 
-    private static AnimationExportSpec parseAnimationExportSpec(JsonValue a, int maxSize, int maxFrames) {
-        int w = Math.max(16, Math.min(maxSize, (int) num(a, "width", 256)));
-        int h = Math.max(16, Math.min(maxSize, (int) num(a, "height", 256)));
-        int frameCount = Math.max(2, Math.min(maxFrames, (int) num(a, "frameCount", 12)));
-        int durationMs = Math.max(16, (int) num(a, "durationMs", 80));
+    private static AnimationExportSpec parseAnimationExportSpec(JsonValue a, int maxSize, int maxFrames, List<String> warnings) {
+        int reqW = (int) num(a, "width", 256), reqH = (int) num(a, "height", 256);
+        int reqFrames = (int) num(a, "frameCount", 12), reqMs = (int) num(a, "durationMs", 80);
+        int w = Math.max(16, Math.min(maxSize, reqW));
+        int h = Math.max(16, Math.min(maxSize, reqH));
+        int frameCount = Math.max(2, Math.min(maxFrames, reqFrames));
+        int durationMs = Math.max(16, reqMs);
+        if (w != reqW || h != reqH) {
+            warnings.add("size " + reqW + "x" + reqH + " clamped to " + w + "x" + h + " (allowed 16.." + maxSize + ")");
+        }
+        if (frameCount != reqFrames) {
+            warnings.add("frameCount " + reqFrames + " clamped to " + frameCount + " (allowed 2.." + maxFrames + ")");
+        }
+        if (durationMs != reqMs) {
+            warnings.add("durationMs " + reqMs + " raised to " + durationMs);
+        }
         String bgRaw = str(a, "backgroundMode", "TRANSPARENT_ALPHA").toUpperCase(Locale.ROOT);
         return new AnimationExportSpec(w, h, frameCount, durationMs, StagePostProcessConfig.OutputMode.valueOf(bgRaw));
     }
@@ -2727,6 +2764,7 @@ public final class AgentToolRegistry {
                 }
             }
 
+            float[] fixedView = readViewBounds(a);
             // Pass 1: Fast global attachment envelope pre-pass across ALL frames so the camera
             // (fixedCx, fixedCy, renderScale) is 100% LOCKED — zero vertical ground bounce!
             float envMinX = Float.POSITIVE_INFINITY, envMinY = Float.POSITIVE_INFINITY;
@@ -2737,6 +2775,7 @@ public final class AgentToolRegistry {
                 evaluateExportFramePose(sk, boneCount, usePuppetTrack, puppetTrack, primaryAnim, physicsAnim,
                         hasAnyAnim, timeSec, totalSec, phase, fps);
                 stepLiveExportSprings(liveSprings, dtSec, timeSec);
+                if (fixedView != null) continue; // the shot is given: no need to measure the envelope
                 float[] fb = HeadlessRigPreviewRenderer.computeWorldBounds(sk, drawBones);
                 if (fb != null) {
                     envMinX = Math.min(envMinX, fb[0]);
@@ -2762,7 +2801,7 @@ public final class AgentToolRegistry {
                 renderScale = (a != null && a.has("scale")) ? num(a, "scale", 1.0f) : 0.5f;
             }
             // Optional fixed framing (e.g. a VTuber bust-up shot): world-space [minX, minY, maxX, maxY] fitted to the frame.
-            float[] view = readViewBounds(a);
+            float[] view = fixedView;
             if (view != null) {
                 float vw = view[2] - view[0];
                 float vh = view[3] - view[1];
