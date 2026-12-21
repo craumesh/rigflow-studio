@@ -888,6 +888,16 @@ public final class HeadlessRigPreviewRenderer {
         return deformBoneLocalPoints(localXY, bindTf, currTf, anchorBindTf, anchorCurrTf, anchorBone != null, matching);
     }
 
+    /**
+     * The bone whose space a warped slot is deformed in (the warp chain's anchor bone), or null when no enabled warp
+     * targets the slot or the warps name no anchor. Child-bone motion of such a slot happens inside this bone's space.
+     */
+    public static BoneModel warpAnchorBoneForSlot(SkeletonModel skeleton, SlotModel slot) {
+        if (skeleton == null || slot == null) return null;
+        List<WarpDeformer> matching = matchingWarpsForSlot(WarpDeformerManager.forSkeleton(skeleton.name), slot.name);
+        return matching.isEmpty() ? null : resolveWarpAnchorBone(skeleton, matching);
+    }
+
     /** True when at least one enabled warp deformer targets {@code slot}. */
     public static boolean isSlotWarped(SkeletonModel skeleton, SlotModel slot) {
         return skeleton != null && slot != null

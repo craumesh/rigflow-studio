@@ -130,7 +130,13 @@ public final class ExportersBundleAndPlatformTest {
             JsonValue root = new JsonReader().parse(inx);
             assertEquals("meta name matches skeleton", "HeroRig", root.get("meta").getString("name", ""));
             assertTrue("includes SimplePhysics node", inx.contains("\"SimplePhysics\""));
-            assertEquals("16 puppet params exported", 16, root.get("param").size);
+            int puppetParams = 0, physicsParams = 0;
+            for (JsonValue p = root.get("param").child; p != null; p = p.next) {
+                if (p.getString("name", "").startsWith("Physics_")) physicsParams++;
+                else puppetParams++;
+            }
+            assertEquals("16 puppet params exported", 16, puppetParams);
+            assertEquals("the spring chain drives its own physics parameter", 1, physicsParams);
 
             byte[] fakePng = new byte[] { (byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A };
             byte[] inp = Inochi2DExporter.exportInp(sk, "RigFlowArtist", List.of(fakePng));

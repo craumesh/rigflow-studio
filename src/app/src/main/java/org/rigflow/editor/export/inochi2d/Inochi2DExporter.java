@@ -17,6 +17,9 @@ import org.rigflow.editor.physics.SpringPhysicsManager;
 import org.rigflow.editor.puppet.ParameterBinding;
 import org.rigflow.editor.puppet.PuppetParameter;
 import org.rigflow.editor.puppet.PuppetRigManager;
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -26,9 +29,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 
 /**
@@ -36,19 +41,23 @@ import java.util.TreeSet;
  * the Inochi2D 0.8 layout that Inochi Creator and Inochi Session load.
  *
  * <ul>
- *   <li>Bones become a {@code Node} tree and every slot a {@code Part} under its bone, so bone parameters move every
- *       part on that bone. Inochi2D is y-down: y and rotations are mirrored, rotations are in radians.</li>
- *   <li>Parts carry real geometry: smart meshes as they are, warped regions as a grid mesh, other regions as a quad.</li>
+ *   <li>Bones become a {@code Node} tree. Each slot becomes a {@code Part} under its deformation frame: the warp chain's
+ *       anchor bone for warped slots (so child-bone motion such as a blink is baked into the part's deformation and
+ *       adds to the warp instead of scaling it), otherwise the slot's own bone. Inochi2D is y-down: y and rotations
+ *       are mirrored, rotations are in radians.</li>
+ *   <li>Parts carry real geometry: smart meshes as they are, warped regions as a grid mesh, other regions as a quad.
+ *       Textures are premultiplied by alpha, as Inochi2D draws with {@code GL_ONE, GL_ONE_MINUS_SRC_ALPHA}.</li>
  *   <li>Parameters are exported by sampling the rig: at every axis point the puppet is evaluated and the bone offsets
- *       ({@code transform.*}), per-vertex deformation ({@code deform}, warps and mesh keyforms), slot opacity
- *       ({@code opacity}) and draw-order shifts ({@code zSort}) are recorded on the matching nodes. Parameters joined by
- *       a 2D binding (e.g. head X/Y) become one vec2 parameter.</li>
- *   <li>Slot alpha and visibility give each Part's rest opacity; clip masks become Part masks; spring chains become
- *       {@code SimplePhysics} nodes.</li>
+ *       ({@code transform.*}), per-vertex deformation ({@code deform}), slot opacity ({@code opacity}) and draw-order
+ *       shifts ({@code zSort}) are recorded on the matching nodes. Parameters joined by a 2D binding (e.g. head X/Y)
+ *       become one vec2 parameter.</li>
+ *   <li>Opacity: a slot's first varying parameter carries its absolute alpha (base opacity 1); other parameters that
+ *       drive the same slot carry a multiplier sampled with the first one at its peak, since Inochi2D multiplies.</li>
+ *   <li>Spring chains become {@code SimplePhysics} pendulums on the chain root's parent node, each driving its own vec2
+ *       parameter whose x (swing angle / pi) rotates the chain bones, sampled like any other parameter.</li>
  * </ul>
- * Known limits: weighted meshes are sampled relative to the slot's bone only through parameters (no skinning in
- * Inochi2D 0.8); bone shear is dropped; when several parameters drive one slot's opacity their effects multiply in
- * Inochi2D (RigFlow adds them), which is exact for the usual one-parameter swaps.
+ * Known limits: bone shear and extended blend modes (written as Normal) are not exported; bindings over three or more
+ * parameters, and off-axis keyforms of 2D bindings, are only sampled along each axis.
  */
 public final class Inochi2DExporter {
     public static final byte[] MAGIC_TRNSRTS = "TRNSRTS\0".getBytes(StandardCharsets.US_ASCII);
@@ -57,22 +66,29 @@ public final class Inochi2DExporter {
     /** Inochi2D's "no texture" slot index ({@code uint.max}). */
     static final long NO_TEXTURE = 4294967295L;
     /** Region grid resolution used when a warp deformer bends the region. */
-    static final int WARPED_REGION_SEGMENTS = 8;
+    static final int WARPED_REGION_SEGMENTS = 10;
+    /** Puppet physics constants written to the file: Inochi2D gravity is driver gravity x 9.8 x pixelsPerMeter. */
+    static final float PIXELS_PER_METER = 1000.0f;
+    static final float GRAVITY = 9.8f;
     private static final float EPS_POS = 0.01f;
     private static final float EPS_VAL = 1.0e-4f;
 
     private Inochi2DExporter() {}
 
     public static String exportInxJson(SkeletonModel skeleton, String author) {
-        return buildInxJson(skeleton, author, new LinkedHashMap<>());
+        return buildInxJson(skeleton, author, null);
     }
 
     public static byte[] exportInp(SkeletonModel skeleton, String author, List<byte[]> pngTextures) {
         byte[] jsonBytes = exportInxJson(skeleton, author).getBytes(StandardCharsets.UTF_8);
-        return packInpContainer(jsonBytes, pngTextures == null ? List.of() : pngTextures);
+        List<byte[]> tex = new ArrayList<>();
+        if (pngTextures != null) {
+            for (byte[] png : pngTextures) tex.add(premultiplyPng(png));
+        }
+        return packInpContainer(jsonBytes, tex);
     }
 
-    /** Automatically gathers & deduplicates PNG textures from slot attachments and writes them into TEX_SECT. */
+    /** Gathers & deduplicates the slot PNGs, premultiplies them by alpha and writes them into TEX_SECT. */
     public static byte[] exportInpAutoTextures(SkeletonModel skeleton, String author, Map<String, byte[]> textureOverrides) {
         Map<String, byte[]> overrides = textureOverrides == null ? Map.of() : textureOverrides;
         Map<String, Integer> pathToTexIdx = new LinkedHashMap<>();
@@ -85,7 +101,7 @@ public final class Inochi2DExporter {
                 byte[] png = resolvePng(skeleton, imgPath, overrides);
                 if (png != null && png.length > 0) {
                     pathToTexIdx.put(imgPath, gathered.size());
-                    gathered.add(png);
+                    gathered.add(premultiplyPng(png));
                 }
             }
         }
@@ -93,26 +109,64 @@ public final class Inochi2DExporter {
         return packInpContainer(json.getBytes(StandardCharsets.UTF_8), gathered);
     }
 
+    /**
+     * Returns the PNG with RGB multiplied by alpha (RGB = 0 where alpha = 0), re-encoded as 8-bit RGBA. Bytes that do
+     * not decode as an image are returned unchanged.
+     */
+    static byte[] premultiplyPng(byte[] png) {
+        if (png == null || png.length == 0) return png;
+        BufferedImage src;
+        try {
+            src = ImageIO.read(new ByteArrayInputStream(png));
+        } catch (IOException | RuntimeException e) {
+            return png;
+        }
+        if (src == null) return png;
+        int w = src.getWidth(), h = src.getHeight();
+        int[] px = src.getRGB(0, 0, w, h, null, 0, w);
+        for (int i = 0; i < px.length; i++) {
+            int c = px[i];
+            int a = c >>> 24;
+            if (a == 255) continue;
+            if (a == 0) {
+                px[i] = 0;
+                continue;
+            }
+            int r = (((c >>> 16) & 0xFF) * a + 127) / 255;
+            int g = (((c >>> 8) & 0xFF) * a + 127) / 255;
+            int b = ((c & 0xFF) * a + 127) / 255;
+            px[i] = (a << 24) | (r << 16) | (g << 8) | b;
+        }
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        out.setRGB(0, 0, w, h, px, 0, w);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream(png.length);
+        try {
+            if (!ImageIO.write(out, "png", bytes)) return png;
+        } catch (IOException e) {
+            return png;
+        }
+        return bytes.toByteArray();
+    }
+
     // ------------------------------------------------------------------ geometry
 
-    /** A Part's mesh in its bone's local space (RigFlow y-up), plus how to find its deformed position. */
+    /** A Part's mesh: input points in the slot bone's local space, and the bone whose node it is placed under. */
     private static final class PartGeometry {
         final SlotModel slot;
-        final float[] localXY;   // bone-local, y up
-        final float[] uv01;      // 0..1, (0,0) top-left
+        final BoneModel frame;     // node the part hangs under; vertices and deformation are in its local space
+        final float[] slotLocalXY; // regions: points in the slot bone's local space (y up)
+        final float[] uv01;        // 0..1, (0,0) top-left
         final short[] indices;
         final MeshAttachmentModel mesh; // non-null: deformed via the mesh pipeline
 
-        PartGeometry(SlotModel slot, float[] localXY, float[] uv01, short[] indices, MeshAttachmentModel mesh) {
+        PartGeometry(SlotModel slot, BoneModel frame, float[] slotLocalXY, float[] uv01, short[] indices,
+                     MeshAttachmentModel mesh) {
             this.slot = slot;
-            this.localXY = localXY;
+            this.frame = frame;
+            this.slotLocalXY = slotLocalXY;
             this.uv01 = uv01;
             this.indices = indices;
             this.mesh = mesh;
-        }
-
-        int vertexCount() {
-            return localXY.length / 2;
         }
     }
 
@@ -128,30 +182,28 @@ public final class Inochi2DExporter {
 
     private static PartGeometry geometryOf(SkeletonModel sk, SlotModel slot) {
         AttachmentModel att = attachmentOf(slot);
+        BoneModel anchor = HeadlessRigPreviewRenderer.warpAnchorBoneForSlot(sk, slot);
+        boolean warped = HeadlessRigPreviewRenderer.isSlotWarped(sk, slot);
         if (att instanceof MeshAttachmentModel m && m.vertices != null && m.vertices.size >= 6
                 && m.triangles != null && m.triangles.size >= 3
                 && m.regionUvs != null && m.regionUvs.size >= m.vertices.size) {
             int n = m.vertices.size / 2;
-            float[] xy = new float[n * 2];
             float[] uv = new float[n * 2];
-            for (int i = 0; i < n * 2; i++) {
-                xy[i] = m.vertices.get(i);
-                uv[i] = m.regionUvs.get(i);
-            }
+            for (int i = 0; i < n * 2; i++) uv[i] = m.regionUvs.get(i);
             short[] idx = new short[m.triangles.size];
             for (int i = 0; i < idx.length; i++) idx[i] = m.triangles.get(i);
-            return new PartGeometry(slot, xy, uv, idx, m);
+            return new PartGeometry(slot, anchor != null ? anchor : slot.bone, null, uv, idx, m);
         }
         if (att instanceof RegionAttachmentModel r) {
-            int segs = HeadlessRigPreviewRenderer.isSlotWarped(sk, slot) ? WARPED_REGION_SEGMENTS : 1;
+            int segs = warped ? WARPED_REGION_SEGMENTS : 1;
             int cols = segs + 1;
             float[] xy = new float[cols * cols * 2];
             float[] uv = new float[cols * cols * 2];
             HeadlessRigPreviewRenderer.regionGrid(r, segs, xy, uv);
-            return new PartGeometry(slot, xy, uv, gridIndices(segs), null);
+            return new PartGeometry(slot, anchor != null ? anchor : slot.bone, xy, uv, gridIndices(segs), null);
         }
         // No drawable attachment: an empty 1x1 quad keeps the node so bindings and masks can still refer to it.
-        return new PartGeometry(slot, new float[] { -0.5f, 0.5f, 0.5f, 0.5f, -0.5f, -0.5f, 0.5f, -0.5f },
+        return new PartGeometry(slot, slot.bone, new float[] { -0.5f, 0.5f, 0.5f, 0.5f, -0.5f, -0.5f, 0.5f, -0.5f },
                 new float[] { 0, 0, 1, 0, 0, 1, 1, 1 }, gridIndices(1), null);
     }
 
@@ -170,16 +222,16 @@ public final class Inochi2DExporter {
         return idx;
     }
 
-    /** Current (deformed) vertex positions in the slot bone's current local space, y up. */
+    /** Current (deformed) vertex positions in the part's frame bone's current local space, y up. */
     private static float[] sampleLocal(SkeletonModel sk, PartGeometry g) {
         float[] world;
         if (g.mesh != null) {
             world = HeadlessRigPreviewRenderer.computeDeformedMeshWorldVertices(
                     g.slot, g.mesh, WarpDeformerManager.forSkeleton(sk.name));
         } else {
-            world = HeadlessRigPreviewRenderer.deformSlotLocalPoints(sk, g.slot, g.localXY);
+            world = HeadlessRigPreviewRenderer.deformSlotLocalPoints(sk, g.slot, g.slotLocalXY);
         }
-        AutoRigTemplateEngine.BoneWorldTransform tf = AutoRigTemplateEngine.computeWorldTransform(g.slot.bone, true);
+        AutoRigTemplateEngine.BoneWorldTransform tf = AutoRigTemplateEngine.computeWorldTransform(g.frame, true);
         float[] local = new float[world.length];
         for (int i = 0; i + 1 < world.length; i += 2) {
             float[] l = tf.worldToLocal(world[i], world[i + 1]);
@@ -194,12 +246,12 @@ public final class Inochi2DExporter {
     /** Everything a parameter value changes, captured from one evaluation of the rig. */
     private static final class Sample {
         final Map<String, float[]> bone = new HashMap<>();       // bone -> dx, dy(y-up), dRotDeg, scaleRatioX, scaleRatioY
-        final Map<String, float[]> partLocal = new HashMap<>();  // slot -> local vertex positions (y up)
+        final Map<String, float[]> partLocal = new HashMap<>();  // slot -> frame-local vertex positions (y up)
         final Map<String, Float> alpha = new HashMap<>();
         final Map<String, Float> order = new HashMap<>();
     }
 
-    private static Sample evaluate(SkeletonModel sk, Map<String, Float> params, List<PartGeometry> parts) {
+    private static void poseRig(SkeletonModel sk, Map<String, Float> params, Map<String, Float> boneRotDeltaDeg) {
         for (BoneModel b : sk.bones) {
             b.animateX = b.setupX;
             b.animateY = b.setupY;
@@ -213,6 +265,17 @@ public final class Inochi2DExporter {
         for (WarpDeformer w : WarpDeformerManager.forSkeleton(sk.name)) w.resetToRest();
         for (Map.Entry<String, Float> e : params.entrySet()) PuppetRigManager.setParameterValue(e.getKey(), e.getValue());
         PuppetRigManager.evaluateAndApply(sk);
+        if (boneRotDeltaDeg != null) {
+            for (Map.Entry<String, Float> e : boneRotDeltaDeg.entrySet()) {
+                BoneModel b = sk.findBone(e.getKey());
+                if (b != null) b.animateRotation += e.getValue();
+            }
+        }
+    }
+
+    private static Sample evaluate(SkeletonModel sk, Map<String, Float> params, Map<String, Float> boneRotDeltaDeg,
+                                   List<PartGeometry> parts) {
+        poseRig(sk, params, boneRotDeltaDeg);
         Sample s = new Sample();
         for (BoneModel b : sk.bones) {
             float rx = b.setupScaleX != 0.0f ? b.animateScaleX / b.setupScaleX : 1.0f + b.animateScaleX;
@@ -228,19 +291,33 @@ public final class Inochi2DExporter {
         return s;
     }
 
-    /** One exported Inochi2D parameter: a single RigFlow parameter, or two joined by a 2D binding. */
+    private static float evaluateAlpha(SkeletonModel sk, Map<String, Float> params, SlotModel slot) {
+        poseRig(sk, params, null);
+        return slot.animateColor != null ? slot.animateColor.a : 1.0f;
+    }
+
+    /** One exported Inochi2D parameter: a single RigFlow parameter, two joined by a 2D binding, or a spring chain. */
     private static final class ParamGroup {
         final PuppetParameter x;
-        final PuppetParameter y; // null for 1D
+        final PuppetParameter y;          // null for 1D
+        final SpringPhysicsConfig physics; // non-null: driven by a SimplePhysics node
         float[] knotsX;
         float[] knotsY;
+        int uuid;
+        float physicsGain;
 
-        ParamGroup(PuppetParameter x, PuppetParameter y) {
+        ParamGroup(PuppetParameter x, PuppetParameter y, SpringPhysicsConfig physics) {
             this.x = x;
             this.y = y;
+            this.physics = physics;
+        }
+
+        boolean vec2() {
+            return y != null || physics != null;
         }
 
         String name() {
+            if (physics != null) return "Physics_" + physics.id();
             if (y == null) return x.id();
             String a = x.id(), b = y.id();
             if (a.length() == b.length() && a.endsWith("X") && b.endsWith("Y")
@@ -248,6 +325,35 @@ public final class Inochi2DExporter {
                 return a.substring(0, a.length() - 1) + "XY";
             }
             return a + "+" + b;
+        }
+
+        float minX() { return physics != null ? -1.0f : x.min(); }
+        float maxX() { return physics != null ? 1.0f : x.max(); }
+        float defX() { return physics != null ? 0.0f : x.defaultValue(); }
+        float minY() { return physics != null ? 0.0f : (y != null ? y.min() : 0.0f); }
+        float maxY() { return physics != null ? 2.0f : (y != null ? y.max() : 1.0f); }
+        float defY() { return physics != null ? 1.0f : (y != null ? y.defaultValue() : 0.0f); }
+
+        boolean drives(ParameterBinding b) {
+            return physics == null && (b.paramIds.contains(x.id()) || (y != null && b.paramIds.contains(y.id())));
+        }
+
+        /** Parameter values (or bone rotations, for physics) at grid point (ix, iy); others stay at their defaults. */
+        void pointValues(int ix, int iy, Map<String, Float> params, Map<String, Float> boneRot) {
+            if (physics == null) {
+                params.put(x.id(), knotsX[ix]);
+                if (y != null) params.put(y.id(), knotsY[iy]);
+                return;
+            }
+            // Pendulum angle a (fraction of pi, Inochi2D y-down); RigFlow rotation is CCW in y-up, so mirrored.
+            float a = knotsX[ix];
+            List<String> chain = physics.boneNames();
+            float lim = Math.max(1.0f, Math.max(Math.abs(physics.minAngleDeg()), Math.abs(physics.maxAngleDeg())));
+            for (int i = 0; i < chain.size(); i++) {
+                float gain = physicsGain * (i == 0 ? 1.0f : 0.35f);
+                float deg = -gain * a * 180.0f;
+                boneRot.put(chain.get(i), Math.max(-lim, Math.min(lim, deg)));
+            }
         }
     }
 
@@ -263,7 +369,6 @@ public final class Inochi2DExporter {
                 if (k >= p.min() - EPS_VAL && k <= p.max() + EPS_VAL) set.add(Math.max(p.min(), Math.min(p.max(), k)));
             }
         }
-        // drop near-duplicates
         List<Float> out = new ArrayList<>();
         for (float k : set) {
             if (out.isEmpty() || Math.abs(k - out.get(out.size() - 1)) > 1.0e-4f) out.add(k);
@@ -273,7 +378,8 @@ public final class Inochi2DExporter {
         return arr;
     }
 
-    private static List<ParamGroup> buildGroups(List<PuppetParameter> params, List<ParameterBinding> bindings) {
+    private static List<ParamGroup> buildGroups(List<PuppetParameter> params, List<ParameterBinding> bindings,
+                                                List<SpringPhysicsConfig> physics) {
         Map<String, PuppetParameter> byId = new LinkedHashMap<>();
         for (PuppetParameter p : params) byId.put(p.id(), p);
         Map<String, String> partner = new HashMap<>();
@@ -286,18 +392,25 @@ public final class Inochi2DExporter {
             partner.put(c, a);
         }
         List<ParamGroup> groups = new ArrayList<>();
-        java.util.Set<String> done = new java.util.HashSet<>();
+        Set<String> done = new HashSet<>();
         for (PuppetParameter p : params) {
             if (!done.add(p.id())) continue;
             String other = partner.get(p.id());
-            ParamGroup g;
-            if (other != null && done.add(other)) {
-                g = new ParamGroup(p, byId.get(other));
-            } else {
-                g = new ParamGroup(p, null);
-            }
+            ParamGroup g = (other != null && done.add(other)) ? new ParamGroup(p, byId.get(other), null)
+                    : new ParamGroup(p, null, null);
             g.knotsX = unionKnots(g.x, bindings);
             g.knotsY = g.y != null ? unionKnots(g.y, bindings) : new float[] { 0.0f };
+            groups.add(g);
+        }
+        for (SpringPhysicsConfig cfg : physics) {
+            if (cfg.boneNames() == null || cfg.boneNames().isEmpty()) continue;
+            ParamGroup g = new ParamGroup(null, null, cfg);
+            // Stiffer springs follow the head more and swing less.
+            g.physicsGain = Math.max(0.2f, Math.min(0.9f, 1.0f - cfg.strength() / 30.0f));
+            float lim = Math.max(Math.abs(cfg.minAngleDeg()), Math.abs(cfg.maxAngleDeg()));
+            float c = lim > 0.0f ? lim / (g.physicsGain * 180.0f) : 1.0f;
+            g.knotsX = (c > 0.02f && c < 0.98f) ? new float[] { -1.0f, -c, 0.0f, c, 1.0f } : new float[] { -1.0f, 0.0f, 1.0f };
+            g.knotsY = new float[] { 0.0f, 2.0f };
             groups.add(g);
         }
         return groups;
@@ -314,33 +427,51 @@ public final class Inochi2DExporter {
         sb.append("{\"meta\":{")
                 .append("\"name\":\"").append(esc(name)).append('"')
                 .append(",\"version\":\"1.0-alpha\"")
-                .append(",\"author\":\"").append(esc(safeAuthor)).append('"')
+                .append(",\"rigger\":\"").append(esc(safeAuthor)).append('"')
                 .append(",\"preservePixels\":false")
-                .append("},\"physics\":{\"pixelsPerMeter\":1000.0,\"gravity\":9.8}");
+                .append("},\"physics\":{\"pixelsPerMeter\":").append(PIXELS_PER_METER)
+                .append(",\"gravity\":").append(GRAVITY).append('}');
 
-        // --- uuids: Root = 1, then bones, then parts
-        int uuid = 2;
-        Map<BoneModel, Integer> boneUuid = new LinkedHashMap<>();
-        Map<String, Integer> slotUuid = new LinkedHashMap<>();
+        // --- geometry and parameter groups
         List<PartGeometry> parts = new ArrayList<>();
+        List<SpringPhysicsConfig> physics = new ArrayList<>();
         if (skeleton != null) {
-            for (BoneModel b : skeleton.bones) boneUuid.put(b, uuid++);
             for (int si = 0; si < skeleton.slots.size; si++) {
                 SlotModel slot = skeleton.slots.get(si);
                 if (slot == null || slot.name == null) continue;
-                slotUuid.put(slot.name, uuid++);
                 parts.add(geometryOf(skeleton, slot));
             }
+            for (SpringPhysicsConfig cfg : SpringPhysicsManager.forSkeleton(skeleton.name)) {
+                if (cfg.enabled() && cfg.boneNames() != null && !cfg.boneNames().isEmpty()
+                        && skeleton.findBone(cfg.boneNames().get(0)) != null) {
+                    physics.add(cfg);
+                }
+            }
         }
-
-        // --- sample the rig: rest, then every axis point of every parameter group
         List<ParameterBinding> allBindings = PuppetRigManager.allBindings();
         List<PuppetParameter> params = PuppetRigManager.allParameters();
-        List<ParamGroup> groups = buildGroups(params, allBindings);
+        List<ParamGroup> groups = buildGroups(params, allBindings, physics);
+
+        // --- uuids: Root = 1, bones, parts, physics nodes, parameters
+        int uuid = 2;
+        Map<BoneModel, Integer> boneUuid = new LinkedHashMap<>();
+        Map<String, Integer> slotUuid = new LinkedHashMap<>();
+        if (skeleton != null) {
+            for (BoneModel b : skeleton.bones) boneUuid.put(b, uuid++);
+        }
+        for (PartGeometry g : parts) slotUuid.put(g.slot.name, uuid++);
+        int physicsUuid0 = uuid;
+        uuid += physics.size();
+        for (ParamGroup g : groups) g.uuid = uuid++;
+
+        // --- sample the rig: rest, then every axis point of every bound parameter group
         Map<String, Float> defaults = new LinkedHashMap<>();
         for (PuppetParameter p : params) defaults.put(p.id(), p.defaultValue());
         Sample rest = null;
         Map<ParamGroup, Sample[][]> samples = new LinkedHashMap<>();
+        Map<String, ParamGroup> opacityOwner = new HashMap<>();
+        Map<String, Map<String, Float>> ownerPeak = new HashMap<>();
+        Map<ParamGroup, Map<String, float[][]>> opacityMultipliers = new HashMap<>();
         if (skeleton != null) {
             Map<String, Float> savedParams = PuppetRigManager.snapshotValues();
             int nb = skeleton.bones.size, ns = skeleton.slots.size;
@@ -354,12 +485,15 @@ public final class Inochi2DExporter {
                 SlotModel s = skeleton.slots.get(i);
                 savedAlpha[i] = (s != null && s.animateColor != null) ? s.animateColor.a : 1.0f;
             }
+            List<WarpDeformer> warps = WarpDeformerManager.forSkeleton(skeleton.name);
+            List<float[]> savedWarps = new ArrayList<>();
+            for (WarpDeformer w : warps) savedWarps.add(w.controlPoints == null ? null : w.controlPoints.clone());
             try {
-                rest = evaluate(skeleton, defaults, parts);
+                rest = evaluate(skeleton, defaults, null, parts);
                 for (ParamGroup g : groups) {
-                    boolean bound = false;
+                    boolean bound = g.physics != null;
                     for (ParameterBinding b : allBindings) {
-                        if (b.paramIds.contains(g.x.id()) || (g.y != null && b.paramIds.contains(g.y.id()))) {
+                        if (g.drives(b)) {
                             bound = true;
                             break;
                         }
@@ -368,13 +502,75 @@ public final class Inochi2DExporter {
                     Sample[][] grid = new Sample[g.knotsX.length][g.knotsY.length];
                     for (int ix = 0; ix < g.knotsX.length; ix++) {
                         for (int iy = 0; iy < g.knotsY.length; iy++) {
+                            if (g.physics != null && iy > 0) { // physics y (length) does not change the pose
+                                grid[ix][iy] = grid[ix][0];
+                                continue;
+                            }
                             Map<String, Float> vals = new LinkedHashMap<>(defaults);
-                            vals.put(g.x.id(), g.knotsX[ix]);
-                            if (g.y != null) vals.put(g.y.id(), g.knotsY[iy]);
-                            grid[ix][iy] = evaluate(skeleton, vals, parts);
+                            Map<String, Float> rot = new HashMap<>();
+                            g.pointValues(ix, iy, vals, rot);
+                            grid[ix][iy] = evaluate(skeleton, vals, rot, parts);
                         }
                     }
                     samples.put(g, grid);
+                }
+                // opacity: the first group that changes a slot's alpha carries it; remember where it peaks
+                for (Map.Entry<ParamGroup, Sample[][]> e : samples.entrySet()) {
+                    ParamGroup g = e.getKey();
+                    for (PartGeometry pg : parts) {
+                        String sn = pg.slot.name;
+                        if (opacityOwner.containsKey(sn)) continue;
+                        float restA = rest.alpha.get(sn);
+                        float best = -1.0f;
+                        int bx = 0, by = 0;
+                        boolean varies = false;
+                        Sample[][] grid = e.getValue();
+                        for (int ix = 0; ix < grid.length; ix++) {
+                            for (int iy = 0; iy < grid[ix].length; iy++) {
+                                float a = grid[ix][iy].alpha.get(sn);
+                                if (Math.abs(a - restA) > EPS_VAL) varies = true;
+                                if (a > best + EPS_VAL) {
+                                    best = a;
+                                    bx = ix;
+                                    by = iy;
+                                }
+                            }
+                        }
+                        if (!varies) continue;
+                        opacityOwner.put(sn, g);
+                        Map<String, Float> peak = new LinkedHashMap<>(defaults);
+                        g.pointValues(bx, by, peak, new HashMap<>());
+                        ownerPeak.put(sn, peak);
+                    }
+                }
+                // other groups bound to a slot's opacity carry a multiplier, sampled with the owner at its peak
+                for (ParamGroup g : samples.keySet()) {
+                    if (g.physics != null) continue;
+                    for (PartGeometry pg : parts) {
+                        String sn = pg.slot.name;
+                        ParamGroup owner = opacityOwner.get(sn);
+                        if (owner == null || owner == g) continue;
+                        boolean drivesSlot = false;
+                        for (ParameterBinding b : allBindings) {
+                            if (b.targetKind == ParameterBinding.TargetKind.SLOT_OPACITY && sn.equals(b.targetId) && g.drives(b)) {
+                                drivesSlot = true;
+                                break;
+                            }
+                        }
+                        if (!drivesSlot) continue;
+                        Map<String, Float> base = ownerPeak.get(sn);
+                        float denom = evaluateAlpha(skeleton, base, pg.slot);
+                        float[][] m = new float[g.knotsX.length][g.knotsY.length];
+                        for (int ix = 0; ix < g.knotsX.length; ix++) {
+                            for (int iy = 0; iy < g.knotsY.length; iy++) {
+                                Map<String, Float> vals = new LinkedHashMap<>(base);
+                                g.pointValues(ix, iy, vals, new HashMap<>());
+                                float a = evaluateAlpha(skeleton, vals, pg.slot);
+                                m[ix][iy] = Math.max(0.0f, denom > 1.0e-3f ? a / denom : a);
+                            }
+                        }
+                        opacityMultipliers.computeIfAbsent(g, k -> new HashMap<>()).put(sn, m);
+                    }
                 }
             } finally {
                 for (Map.Entry<String, Float> e : savedParams.entrySet()) {
@@ -390,16 +586,12 @@ public final class Inochi2DExporter {
                     SlotModel s = skeleton.slots.get(i);
                     if (s != null && s.animateColor != null) s.animateColor.a = savedAlpha[i];
                 }
-            }
-        }
-
-        // Which slots get an opacity binding (their base opacity becomes 1 and the binding carries the absolute alpha)
-        Map<String, ParamGroup> firstOpacityGroup = new HashMap<>();
-        for (Map.Entry<ParamGroup, Sample[][]> e : samples.entrySet()) {
-            for (PartGeometry g : parts) {
-                String sn = g.slot.name;
-                if (firstOpacityGroup.containsKey(sn)) continue;
-                if (varies(e.getValue(), s -> s.alpha.get(sn), rest.alpha.get(sn))) firstOpacityGroup.put(sn, e.getKey());
+                for (int i = 0; i < warps.size(); i++) {
+                    float[] cp = savedWarps.get(i);
+                    if (cp != null && warps.get(i).controlPoints != null && warps.get(i).controlPoints.length == cp.length) {
+                        System.arraycopy(cp, 0, warps.get(i).controlPoints, 0, cp.length);
+                    }
+                }
             }
         }
 
@@ -407,10 +599,11 @@ public final class Inochi2DExporter {
         sb.append(",\"nodes\":{\"uuid\":1,\"name\":\"Root\",\"type\":\"Node\",\"enabled\":true,\"zsort\":0.0")
                 .append(",\"transform\":{\"trans\":[0.0,0.0,0.0],\"rot\":[0.0,0.0,0.0],\"scale\":[1.0,1.0]}")
                 .append(",\"lockToRoot\":false,\"children\":[");
-        boolean first = true;
+        Set<BoneModel> withContent = new HashSet<>();
         if (skeleton != null) {
             Map<BoneModel, List<BoneModel>> childBones = new LinkedHashMap<>();
-            Map<BoneModel, List<PartGeometry>> bonesParts = new LinkedHashMap<>();
+            Map<BoneModel, List<PartGeometry>> framedParts = new LinkedHashMap<>();
+            Map<BoneModel, List<Integer>> physicsAt = new LinkedHashMap<>();
             List<BoneModel> roots = new ArrayList<>();
             for (BoneModel b : skeleton.bones) {
                 if (b.parent == null || !boneUuid.containsKey(b.parent)) roots.add(b);
@@ -418,37 +611,30 @@ public final class Inochi2DExporter {
             }
             List<PartGeometry> loose = new ArrayList<>();
             for (PartGeometry g : parts) {
-                if (g.slot.bone != null && boneUuid.containsKey(g.slot.bone)) {
-                    bonesParts.computeIfAbsent(g.slot.bone, k -> new ArrayList<>()).add(g);
+                if (g.frame != null && boneUuid.containsKey(g.frame)) {
+                    framedParts.computeIfAbsent(g.frame, k -> new ArrayList<>()).add(g);
+                    for (BoneModel b = g.frame; b != null; b = b.parent) withContent.add(b);
                 } else {
                     loose.add(g);
                 }
             }
+            for (int i = 0; i < physics.size(); i++) {
+                BoneModel chainRoot = skeleton.findBone(physics.get(i).boneNames().get(0));
+                BoneModel host = chainRoot.parent != null ? chainRoot.parent : chainRoot;
+                physicsAt.computeIfAbsent(host, k -> new ArrayList<>()).add(i);
+                for (BoneModel b = host; b != null; b = b.parent) withContent.add(b);
+            }
+            boolean first = true;
             for (BoneModel b : roots) {
                 if (!first) sb.append(',');
                 first = false;
-                appendBoneNode(sb, skeleton, b, boneUuid, slotUuid, childBones, bonesParts, pathToTexIdx, firstOpacityGroup);
+                appendBoneNode(sb, skeleton, b, boneUuid, slotUuid, childBones, framedParts, physicsAt, physics,
+                        physicsUuid0, groups, pathToTexIdx, opacityOwner, rest);
             }
             for (PartGeometry g : loose) {
                 if (!first) sb.append(',');
                 first = false;
-                appendPart(sb, skeleton, g, slotUuid, pathToTexIdx, firstOpacityGroup);
-            }
-            List<SpringPhysicsConfig> configs = SpringPhysicsManager.forSkeleton(skeleton.name);
-            for (SpringPhysicsConfig cfg : configs) {
-                if (!first) sb.append(',');
-                first = false;
-                sb.append("{\"uuid\":").append(uuid++)
-                        .append(",\"name\":\"").append(esc(cfg.id()))
-                        .append("\",\"type\":\"SimplePhysics\",\"enabled\":").append(cfg.enabled()).append(",\"zsort\":0.0")
-                        .append(",\"transform\":{\"trans\":[0.0,0.0,0.0],\"rot\":[0.0,0.0,0.0],\"scale\":[1.0,1.0]}")
-                        .append(",\"lockToRoot\":false,\"model_type\":\"Pendulum\"")
-                        .append(",\"gravity\":").append(cfg.gravityY())
-                        .append(",\"length\":").append(Math.max(10.0f, cfg.strength()))
-                        .append(",\"frequency\":").append(Math.max(0.1f, cfg.windFrequency()))
-                        .append(",\"angle_damping\":").append(cfg.damping())
-                        .append(",\"length_damping\":").append(cfg.damping())
-                        .append('}');
+                appendPart(sb, skeleton, g, slotUuid, pathToTexIdx, opacityOwner, rest);
             }
         }
         sb.append("]}");
@@ -461,44 +647,29 @@ public final class Inochi2DExporter {
             List<String> bindingJson = new ArrayList<>();
             Sample[][] grid = samples.get(g);
             if (grid != null && skeleton != null) {
-                appendBindings(bindingJson, skeleton, g, grid, rest, parts, boneUuid, slotUuid, firstOpacityGroup);
+                appendBindings(bindingJson, skeleton, g, grid, rest, parts, boneUuid, slotUuid, withContent,
+                        opacityOwner, opacityMultipliers.getOrDefault(g, Map.of()));
             }
-            boolean vec2 = g.y != null;
-            sb.append("{\"uuid\":").append(uuid++)
+            boolean vec2 = g.vec2();
+            sb.append("{\"uuid\":").append(g.uuid)
                     .append(",\"name\":\"").append(esc(g.name())).append('"')
                     .append(",\"is_vec2\":").append(vec2)
-                    .append(",\"min\":[").append(g.x.min()).append(',').append(vec2 ? g.y.min() : 0.0f).append(']')
-                    .append(",\"max\":[").append(g.x.max()).append(',').append(vec2 ? g.y.max() : 1.0f).append(']')
-                    .append(",\"defaults\":[").append(g.x.defaultValue()).append(',')
-                    .append(vec2 ? g.y.defaultValue() : 0.0f).append(']')
-                    .append(",\"axis_points\":[[").append(joinFloats(normalized(g.x, g.knotsX))).append("],[")
-                    .append(vec2 ? joinFloats(normalized(g.y, g.knotsY)) : "0.0").append("]]")
+                    .append(",\"min\":[").append(g.minX()).append(',').append(g.minY()).append(']')
+                    .append(",\"max\":[").append(g.maxX()).append(',').append(g.maxY()).append(']')
+                    .append(",\"defaults\":[").append(g.defX()).append(',').append(g.defY()).append(']')
+                    .append(",\"axis_points\":[[").append(joinFloats(normalized(g.minX(), g.maxX(), g.knotsX))).append("],[")
+                    .append(vec2 ? joinFloats(normalized(g.minY(), g.maxY(), g.knotsY)) : "0.0").append("]]")
                     .append(",\"bindings\":[").append(String.join(",", bindingJson)).append("]}");
         }
         sb.append("],\"automation\":[]}");
         return sb.toString();
     }
 
-    private interface SampleValue {
-        Float of(Sample s);
-    }
-
-    private static boolean varies(Sample[][] grid, SampleValue f, Float restValue) {
-        float r = restValue == null ? 0.0f : restValue;
-        for (Sample[] row : grid) {
-            for (Sample s : row) {
-                Float v = f.of(s);
-                if (v != null && Math.abs(v - r) > EPS_VAL) return true;
-            }
-        }
-        return false;
-    }
-
-    private static float[] normalized(PuppetParameter p, float[] knots) {
-        float span = p.max() - p.min();
+    private static float[] normalized(float min, float max, float[] knots) {
+        float span = max - min;
         float[] out = new float[knots.length];
         for (int i = 0; i < knots.length; i++) {
-            out[i] = span > 1.0e-6f ? (knots[i] - p.min()) / span : (i == 0 ? 0.0f : 1.0f);
+            out[i] = span > 1.0e-6f ? (knots[i] - min) / span : (i == 0 ? 0.0f : 1.0f);
         }
         out[0] = 0.0f;
         out[out.length - 1] = 1.0f;
@@ -507,8 +678,9 @@ public final class Inochi2DExporter {
 
     private static void appendBoneNode(StringBuilder sb, SkeletonModel sk, BoneModel b, Map<BoneModel, Integer> boneUuid,
                                        Map<String, Integer> slotUuid, Map<BoneModel, List<BoneModel>> childBones,
-                                       Map<BoneModel, List<PartGeometry>> bonesParts, Map<String, Integer> pathToTexIdx,
-                                       Map<String, ParamGroup> opacityBound) {
+                                       Map<BoneModel, List<PartGeometry>> framedParts, Map<BoneModel, List<Integer>> physicsAt,
+                                       List<SpringPhysicsConfig> physics, int physicsUuid0, List<ParamGroup> groups,
+                                       Map<String, Integer> pathToTexIdx, Map<String, ParamGroup> opacityOwner, Sample rest) {
         sb.append("{\"uuid\":").append(boneUuid.get(b))
                 .append(",\"name\":\"").append(esc(b.name)).append('"')
                 .append(",\"type\":\"Node\",\"enabled\":true,\"zsort\":0.0")
@@ -517,27 +689,65 @@ public final class Inochi2DExporter {
                 .append(",\"scale\":[").append(b.setupScaleX).append(',').append(b.setupScaleY).append("]}")
                 .append(",\"lockToRoot\":false,\"children\":[");
         boolean first = true;
-        for (PartGeometry g : bonesParts.getOrDefault(b, List.of())) {
+        for (PartGeometry g : framedParts.getOrDefault(b, List.of())) {
             if (!first) sb.append(',');
             first = false;
-            appendPart(sb, sk, g, slotUuid, pathToTexIdx, opacityBound);
+            appendPart(sb, sk, g, slotUuid, pathToTexIdx, opacityOwner, rest);
+        }
+        for (int pi : physicsAt.getOrDefault(b, List.of())) {
+            if (!first) sb.append(',');
+            first = false;
+            SpringPhysicsConfig cfg = physics.get(pi);
+            BoneModel chainRoot = sk.findBone(cfg.boneNames().get(0));
+            boolean onParent = chainRoot.parent == b;
+            ParamGroup pg = null;
+            for (ParamGroup g : groups) {
+                if (g.physics == cfg) pg = g;
+            }
+            // Pendulum tuned to the spring: frequency ~ strength / (2 pi mass); length = g / omega^2 (pixels).
+            float hz = Math.max(0.3f, Math.min(6.0f, cfg.strength() / (float) (2.0 * Math.PI * Math.max(0.2f, cfg.mass()))));
+            double omega = 2.0 * Math.PI * hz;
+            float length = (float) Math.max(5.0, GRAVITY * PIXELS_PER_METER / (omega * omega));
+            float damping = Math.max(0.05f, Math.min(1.0f, cfg.damping() * 2.0f));
+            sb.append("{\"uuid\":").append(physicsUuid0 + pi)
+                    .append(",\"name\":\"").append(esc(cfg.id())).append('"')
+                    .append(",\"type\":\"SimplePhysics\",\"enabled\":true,\"zsort\":0.0")
+                    .append(",\"transform\":{\"trans\":[")
+                    .append(onParent ? chainRoot.setupX : 0.0f).append(',').append(onParent ? -chainRoot.setupY : 0.0f)
+                    .append(",0.0],\"rot\":[0.0,0.0,0.0],\"scale\":[1.0,1.0]}")
+                    .append(",\"lockToRoot\":false")
+                    .append(",\"param\":").append(pg != null ? pg.uuid : NO_TEXTURE)
+                    .append(",\"model_type\":\"Pendulum\",\"map_mode\":\"AngleLength\"")
+                    .append(",\"gravity\":1.0")
+                    .append(",\"length\":").append(length)
+                    .append(",\"frequency\":").append(hz)
+                    .append(",\"angle_damping\":").append(damping)
+                    .append(",\"length_damping\":").append(damping)
+                    .append(",\"output_scale\":[1.0,1.0]")
+                    .append(",\"local_only\":false}");
         }
         for (BoneModel c : childBones.getOrDefault(b, List.of())) {
             if (!first) sb.append(',');
             first = false;
-            appendBoneNode(sb, sk, c, boneUuid, slotUuid, childBones, bonesParts, pathToTexIdx, opacityBound);
+            appendBoneNode(sb, sk, c, boneUuid, slotUuid, childBones, framedParts, physicsAt, physics, physicsUuid0,
+                    groups, pathToTexIdx, opacityOwner, rest);
         }
         sb.append("]}");
     }
 
     private static void appendPart(StringBuilder sb, SkeletonModel sk, PartGeometry g, Map<String, Integer> slotUuid,
-                                   Map<String, Integer> pathToTexIdx, Map<String, ParamGroup> opacityBound) {
+                                   Map<String, Integer> pathToTexIdx, Map<String, ParamGroup> opacityOwner, Sample rest) {
         SlotModel slot = g.slot;
         int si = sk.slots.indexOf(slot, true);
         String imgPath = imagePathOf(attachmentOf(slot));
-        long texIdx = (imgPath != null && pathToTexIdx.containsKey(imgPath)) ? pathToTexIdx.get(imgPath) : si;
-        float setupAlpha = slot.setupColor != null ? slot.setupColor.a : 1.0f;
-        float opacity = opacityBound.containsKey(slot.name) ? 1.0f : setupAlpha;
+        long texIdx;
+        if (pathToTexIdx == null) {
+            texIdx = si; // .inx without a texture section: textures are matched by slot order
+        } else {
+            texIdx = (imgPath != null && pathToTexIdx.containsKey(imgPath)) ? pathToTexIdx.get(imgPath) : NO_TEXTURE;
+        }
+        float restAlpha = rest != null ? rest.alpha.get(slot.name) : (slot.setupColor != null ? slot.setupColor.a : 1.0f);
+        float opacity = opacityOwner.containsKey(slot.name) ? 1.0f : restAlpha;
         sb.append("{\"uuid\":").append(slotUuid.get(slot.name))
                 .append(",\"name\":\"").append(esc(slot.name)).append('"')
                 .append(",\"type\":\"Part\",\"enabled\":").append(slot.visible)
@@ -545,10 +755,12 @@ public final class Inochi2DExporter {
                 .append(",\"transform\":{\"trans\":[0.0,0.0,0.0],\"rot\":[0.0,0.0,0.0],\"scale\":[1.0,1.0]}")
                 .append(",\"lockToRoot\":false")
                 .append(",\"mesh\":{\"verts\":[");
-        int n = g.vertexCount();
+        float[] verts = rest != null ? rest.partLocal.get(slot.name) : g.slotLocalXY;
+        if (verts == null) verts = new float[0];
+        int n = verts.length / 2;
         for (int i = 0; i < n; i++) {
             if (i > 0) sb.append(',');
-            sb.append(g.localXY[i * 2]).append(',').append(-g.localXY[i * 2 + 1]);
+            sb.append(verts[i * 2]).append(',').append(-verts[i * 2 + 1]);
         }
         sb.append("],\"uvs\":[").append(joinFloats(g.uv01)).append("],\"indices\":[");
         for (int i = 0; i < g.indices.length; i++) {
@@ -574,10 +786,12 @@ public final class Inochi2DExporter {
 
     private static void appendBindings(List<String> out, SkeletonModel sk, ParamGroup g, Sample[][] grid, Sample rest,
                                        List<PartGeometry> parts, Map<BoneModel, Integer> boneUuid,
-                                       Map<String, Integer> slotUuid, Map<String, ParamGroup> firstOpacityGroup) {
+                                       Map<String, Integer> slotUuid, Set<BoneModel> withContent,
+                                       Map<String, ParamGroup> opacityOwner, Map<String, float[][]> multipliers) {
         int nx = grid.length, ny = grid[0].length;
-        // bone transforms
+        // bone transforms (only bones that carry parts or physics nodes below them)
         for (BoneModel b : sk.bones) {
+            if (!withContent.contains(b)) continue;
             String bn = b.name;
             Integer node = boneUuid.get(b);
             String[] props = { "transform.t.x", "transform.t.y", "transform.r.z", "transform.s.x", "transform.s.y" };
@@ -605,7 +819,7 @@ public final class Inochi2DExporter {
         for (PartGeometry part : parts) {
             String sn = part.slot.name;
             Integer node = slotUuid.get(sn);
-            // per-vertex deformation in the part's local space (y down)
+            // per-vertex deformation in the part's frame space (y down)
             float[] restLocal = rest.partLocal.get(sn);
             float[][][] def = new float[nx][ny][];
             boolean anyDef = false;
@@ -622,20 +836,16 @@ public final class Inochi2DExporter {
                 }
             }
             if (anyDef) out.add(deformBinding(node, def));
-            // opacity: Inochi2D multiplies the part opacity by the bound value
-            ParamGroup owner = firstOpacityGroup.get(sn);
-            float setupAlpha = rest.alpha.get(sn);
-            float[][] alpha = new float[nx][ny];
-            boolean anyAlpha = false;
-            for (int ix = 0; ix < nx; ix++) {
-                for (int iy = 0; iy < ny; iy++) {
-                    float a = grid[ix][iy].alpha.get(sn);
-                    if (Math.abs(a - setupAlpha) > EPS_VAL) anyAlpha = true;
-                    float v = (owner == g) ? a : (setupAlpha > 1.0e-4f ? a / setupAlpha : a);
-                    alpha[ix][iy] = Math.max(0.0f, Math.min(1.0f, v));
+            // opacity: the owner carries absolute alpha; other drivers carry a multiplier (Inochi2D multiplies)
+            if (opacityOwner.get(sn) == g) {
+                float[][] alpha = new float[nx][ny];
+                for (int ix = 0; ix < nx; ix++) {
+                    for (int iy = 0; iy < ny; iy++) alpha[ix][iy] = Math.max(0.0f, Math.min(1.0f, grid[ix][iy].alpha.get(sn)));
                 }
+                out.add(valueBinding(node, "opacity", alpha));
+            } else if (multipliers.containsKey(sn)) {
+                out.add(valueBinding(node, "opacity", multipliers.get(sn)));
             }
-            if (anyAlpha || owner == g) out.add(valueBinding(node, "opacity", alpha));
             // draw order shifts: a later RigFlow draw position means a lower Inochi2D zsort
             float[][] z = new float[nx][ny];
             boolean anyZ = false;
