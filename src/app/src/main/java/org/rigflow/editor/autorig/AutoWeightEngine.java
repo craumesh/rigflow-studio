@@ -26,16 +26,31 @@ public final class AutoWeightEngine {
         int maxInfluences = Math.max(1, Math.min(4, maxBonesPerVertex));
 
         List<BoneSegment> segments = new ArrayList<>(bones.size());
+        boolean hasSizedBone = false;
+        for (BoneModel b : bones) {
+            if (b != null && b.length > 0.5f) {
+                hasSizedBone = true;
+                break;
+            }
+        }
         for (BoneModel b : bones) {
             if (b == null) continue;
-            float[] origin = worldOrigin(b);
-            float rad = (float) Math.toRadians(worldRotation(b));
-            float len = Math.max(1.0f, b.length);
-            segments.add(new BoneSegment(b, origin[0], origin[1],
-                    origin[0] + (float) Math.cos(rad) * len,
-                    origin[1] + (float) Math.sin(rad) * len));
+            if (hasSizedBone && b.length <= 0.5f && b.parent == null) {
+                // Skip zero-length root origin bone when real anatomical limb/body bones exist
+                continue;
+            }
+            AutoRigTemplateEngine.BoneWorldTransform tf = AutoRigTemplateEngine.computeWorldTransform(b, false);
+            float rad = (float) Math.toRadians(tf.worldRotation());
+            float len = Math.max(1.0f, b.length * Math.abs(tf.worldScaleX()));
+            segments.add(new BoneSegment(b, tf.worldX(), tf.worldY(),
+                    tf.worldX() + (float) Math.cos(rad) * len,
+                    tf.worldY() + (float) Math.sin(rad) * len));
         }
         if (segments.isEmpty()) return 0;
+
+        AutoRigTemplateEngine.BoneWorldTransform slotBindTf = (mesh.slot != null && mesh.slot.bone != null)
+                ? AutoRigTemplateEngine.computeWorldTransform(mesh.slot.bone, false)
+                : AutoRigTemplateEngine.BoneWorldTransform.IDENTITY;
 
         MeshWeights mw = new MeshWeights();
         mw.vertexAttachmentModel = mesh;
@@ -46,8 +61,10 @@ public final class AutoWeightEngine {
         int vertCount = mesh.vertices.size / 2;
         int boneCount = segments.size();
         for (int v = 0; v < vertCount; v++) {
-            float vx = mesh.vertices.get(v * 2);
-            float vy = mesh.vertices.get(v * 2 + 1);
+            float lx = mesh.vertices.get(v * 2);
+            float ly = mesh.vertices.get(v * 2 + 1);
+            float vx = slotBindTf.localToWorldX(lx, ly);
+            float vy = slotBindTf.localToWorldY(lx, ly);
             List<int[]> ranked = new ArrayList<>(boneCount);
             float[] raw = new float[boneCount];
             for (int b = 0; b < boneCount; b++) {

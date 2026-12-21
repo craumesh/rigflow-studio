@@ -17,7 +17,9 @@ public final class ParameterBinding {
     public enum TargetKind {
         BONE,
         WARP_DEFORMER,
-        SLOT_OPACITY
+        SLOT_OPACITY,
+        MESH_VERTICES,
+        SLOT_DRAW_ORDER
     }
 
     public final String id;

@@ -22,6 +22,7 @@ public final class WarpDeformer {
     public String name;
     public String skeletonName;
     public String parentDeformerId;
+    public String anchorBoneName;
     public int cols;
     public int rows;
     public float restX;
@@ -239,6 +240,7 @@ public final class WarpDeformer {
         WarpDeformer copy = new WarpDeformer(this.id, this.name, this.skeletonName, this.cols, this.rows,
                 this.restX, this.restY, this.restWidth, this.restHeight);
         copy.parentDeformerId = this.parentDeformerId;
+        copy.anchorBoneName = this.anchorBoneName;
         copy.controlPoints = Arrays.copyOf(this.controlPoints, this.controlPoints.length);
         copy.mode = this.mode;
         copy.targetSlotNames.addAll(this.targetSlotNames);
@@ -291,6 +293,7 @@ public final class WarpDeformer {
                 .append(",\"name\":\"").append(escape(d.name)).append('"')
                 .append(",\"skeletonName\":\"").append(escape(d.skeletonName)).append('"')
                 .append(",\"parentDeformerId\":\"").append(escape(d.parentDeformerId)).append('"')
+                .append(",\"anchorBoneName\":\"").append(escape(d.anchorBoneName)).append('"')
                 .append(",\"cols\":").append(d.cols)
                 .append(",\"rows\":").append(d.rows)
                 .append(",\"restX\":").append(d.restX)
@@ -326,6 +329,8 @@ public final class WarpDeformer {
                 obj.getFloat("restHeight", 100.0f));
         String parent = obj.getString("parentDeformerId", "");
         d.parentDeformerId = parent.isBlank() ? null : parent;
+        String anchor = obj.getString("anchorBoneName", "");
+        d.anchorBoneName = anchor.isBlank() ? null : anchor;
         String modeStr = obj.getString("mode", InterpolationMode.CATMULL_ROM_BICUBIC.name());
         try {
             d.mode = InterpolationMode.valueOf(modeStr);

@@ -20,6 +20,8 @@ public final class PuppetRigManager {
     private static final Map<String, PuppetParameter> PARAMETERS = new LinkedHashMap<>();
     private static final Map<String, Float> PARAM_VALUES = new LinkedHashMap<>();
     private static final List<ParameterBinding> BINDINGS = new ArrayList<>();
+    private static final Map<String, float[]> ACTIVE_MESH_DELTAS = new LinkedHashMap<>();
+    private static final Map<String, Float> ACTIVE_DRAW_ORDER_OFFSETS = new LinkedHashMap<>();
     private static final Map<String, PaletteSwapProfile> PALETTES = new LinkedHashMap<>();
     private static final ExpressionController EXPRESSIONS = new ExpressionController();
     private static final ProceduralPuppetDriver DRIVER = new ProceduralPuppetDriver();
@@ -128,8 +130,20 @@ public final class PuppetRigManager {
         return total;
     }
 
-    /** Evaluates all bindings and applies deltas onto runtime bones, slots, and warp deformers. */
+    /** Returns active per-vertex rest-space XY deltas evaluated for {@code slotName}, or {@code null} if none. */
+    public static synchronized float[] getMeshVertexDeltas(String slotName) {
+        return slotName == null ? null : ACTIVE_MESH_DELTAS.get(slotName);
+    }
+
+    /** Returns active dynamic draw-order offset evaluated for {@code slotName} (0.0 at rest). */
+    public static synchronized float getSlotDrawOrderOffset(String slotName) {
+        return slotName == null ? 0.0f : ACTIVE_DRAW_ORDER_OFFSETS.getOrDefault(slotName, 0.0f);
+    }
+
+    /** Evaluates all bindings and applies deltas onto runtime bones, slots, mesh vertices, draw-order, and warp deformers. */
     public static synchronized void evaluateAndApply(SkeletonModel skeleton) {
+        ACTIVE_MESH_DELTAS.clear();
+        ACTIVE_DRAW_ORDER_OFFSETS.clear();
         if (BINDINGS.isEmpty()) {
             return;
         }
@@ -137,18 +151,37 @@ public final class PuppetRigManager {
         EXPRESSIONS.applyToParameters(values);
         Map<String, float[]> boneAccum = new LinkedHashMap<>();
         Map<String, Float> slotOpacityAccum = new LinkedHashMap<>();
+        Map<String, float[]> warpAccum = new LinkedHashMap<>();
+        Map<String, float[]> meshAccum = new LinkedHashMap<>();
+        Map<String, Float> drawOrderAccum = new LinkedHashMap<>();
         for (ParameterBinding b : BINDINGS) {
             KeyformPose pose = b.evaluate(values);
             switch (b.targetKind) {
                 case WARP_DEFORMER -> {
                     WarpDeformer d = WarpDeformerManager.get(b.targetId);
                     if (d != null && pose.warpDeltaControlPoints() != null) {
-                        d.resetToRest();
-                        int len = Math.min(d.controlPoints.length, pose.warpDeltaControlPoints().length);
+                        float[] acc = warpAccum.computeIfAbsent(b.targetId, k -> new float[d.controlPoints.length]);
+                        int len = Math.min(acc.length, pose.warpDeltaControlPoints().length);
                         for (int i = 0; i < len; i++) {
-                            d.controlPoints[i] += pose.warpDeltaControlPoints()[i];
+                            acc[i] += pose.warpDeltaControlPoints()[i];
                         }
                     }
+                }
+                case MESH_VERTICES -> {
+                    float[] vd = pose.warpDeltaControlPoints();
+                    if (vd != null && vd.length >= 2) {
+                        float[] acc = meshAccum.computeIfAbsent(b.targetId, k -> new float[vd.length]);
+                        if (acc.length < vd.length) {
+                            acc = java.util.Arrays.copyOf(acc, vd.length);
+                            meshAccum.put(b.targetId, acc);
+                        }
+                        for (int i = 0; i < vd.length; i++) {
+                            acc[i] += vd[i];
+                        }
+                    }
+                }
+                case SLOT_DRAW_ORDER -> {
+                    drawOrderAccum.merge(b.targetId, pose.dx(), Float::sum);
                 }
                 case BONE -> {
                     float[] acc = boneAccum.computeIfAbsent(b.targetId, k -> new float[5]);
@@ -160,6 +193,19 @@ public final class PuppetRigManager {
                 }
                 case SLOT_OPACITY -> {
                     slotOpacityAccum.merge(b.targetId, pose.opacityDelta(), Float::sum);
+                }
+            }
+        }
+        ACTIVE_MESH_DELTAS.putAll(meshAccum);
+        ACTIVE_DRAW_ORDER_OFFSETS.putAll(drawOrderAccum);
+        for (Map.Entry<String, float[]> e : warpAccum.entrySet()) {
+            WarpDeformer d = WarpDeformerManager.get(e.getKey());
+            if (d != null) {
+                d.resetToRest();
+                float[] acc = e.getValue();
+                int len = Math.min(d.controlPoints.length, acc.length);
+                for (int i = 0; i < len; i++) {
+                    d.controlPoints[i] += acc[i];
                 }
             }
         }
@@ -244,6 +290,8 @@ public final class PuppetRigManager {
         PARAMETERS.clear();
         PARAM_VALUES.clear();
         BINDINGS.clear();
+        ACTIVE_MESH_DELTAS.clear();
+        ACTIVE_DRAW_ORDER_OFFSETS.clear();
         PALETTES.clear();
         EXPRESSIONS.clear();
         DRIVER.enabled = false;

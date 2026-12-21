@@ -3,11 +3,17 @@ package org.rigflow.editor.agent;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import org.rigflow.editor.autorig.AutoRigTemplateEngine;
+import org.rigflow.editor.autorig.AutoWeightEngine;
+import org.rigflow.editor.autorig.SmartMeshRemesher;
+import org.rigflow.editor.compositing.ExtendedBlendMode;
+import org.rigflow.editor.compositing.SlotCompositingManager;
+import org.rigflow.editor.compositing.SlotCompositingProfile;
 import org.rigflow.editor.deform.SoaDeformBatch;
 import org.rigflow.editor.deform.WarpDeformer;
 import org.rigflow.editor.deform.WarpDeformerManager;
 import org.rigflow.editor.importer.layered.LayerNode;
 import org.rigflow.editor.importer.layered.PsdBinaryReader;
+import org.rigflow.editor.live.StagePostProcessConfig;
 import org.rigflow.editor.model.BoneModel;
 import org.rigflow.editor.model.MeshAttachmentModel;
 import org.rigflow.editor.model.RegionAttachmentModel;
@@ -433,6 +439,458 @@ public class AutonomousE2ePipelineAndPerfTest {
                 WarpDeformerManager.clear();
                 PuppetRigManager.clear();
                 SpringPhysicsManager.clear();
+                ProjectSidecarStore.activateProject(null);
+                ProjectSidecarStore.clearAllManagers();
+                TestFixtures.deleteRecursively(ws.toFile());
+            }
+            return null;
+        });
+    }
+
+    @Test
+    public void commercialQualityLbsSkinningWarpClippingConcaveMeshAndRealAnimWebp() throws Exception {
+        TestFixtures.headless(() -> {
+            Path ws = Files.createTempDirectory("rigflow-commercial-qa");
+            WarpDeformerManager.clear();
+            SlotCompositingManager.clear();
+            try {
+                // 1) Concave U-shaped PNG: left lobe x=[10..35], right lobe x=[65..90], bottom bridge y=[75..92],
+                //    empty transparent canyon x=[42..58], y=[10..68] — must generate ZERO bridging triangles!
+                int imgW = 100, imgH = 100;
+                BufferedImage uImg = new BufferedImage(imgW, imgH, BufferedImage.TYPE_INT_ARGB);
+                for (int y = 10; y <= 92; y++) {
+                    for (int x = 10; x <= 90; x++) {
+                        boolean inU = (x <= 34) || (x >= 66) || (y >= 76);
+                        if (inU) uImg.setRGB(x, y, 0xFF38BDF8);
+                    }
+                }
+                SmartMeshRemesher.MeshGeometry uGeom = SmartMeshRemesher.generateFromImage(uImg, 128, 1.5f, 12);
+                assertTrue("concave U-mesh generated triangles", uGeom.triangles().length >= 18);
+                int canyonBridges = 0;
+                float[] uxy = uGeom.verticesXY();
+                short[] utris = uGeom.triangles();
+                for (int ti = 0; ti + 2 < utris.length; ti += 3) {
+                    int a = utris[ti] * 2, b = utris[ti + 1] * 2, c = utris[ti + 2] * 2;
+                    float cx = (uxy[a] + uxy[b] + uxy[c]) / 3.0f + (imgW - 1) * 0.5f;
+                    float cy = (imgH - 1) - ((uxy[a + 1] + uxy[b + 1] + uxy[c + 1]) / 3.0f + (imgH - 1) * 0.5f);
+                    if (cx > 40.0f && cx < 60.0f && cy > 15.0f && cy < 65.0f) {
+                        canyonBridges++;
+                    }
+                }
+                assertEquals("concave U-shape has zero triangles bridging transparent canyon", 0, canyonBridges);
+
+                // 2) Two-bone limb Multi-Bone LBS Skinning + Active WarpDeformer displacement
+                AgentSession session = new AgentSession(ws);
+                McpJsonRpcServer mcp = new McpJsonRpcServer(session);
+                callToolOk(mcp, 1, "project.create", "{\"name\":\"GameHeroQA\",\"fps\":60}");
+                callToolOk(mcp, 2, "bone.upsert", "{\"name\":\"upper_arm\",\"parent\":\"root\",\"x\":0,\"y\":100,\"rotation\":0,\"length\":100}");
+                callToolOk(mcp, 3, "bone.upsert", "{\"name\":\"lower_arm\",\"parent\":\"upper_arm\",\"x\":100,\"y\":0,\"rotation\":0,\"length\":100}");
+
+                SkeletonModel sk = session.ensureActiveSkeleton(null);
+                BoneModel upper = sk.findBone("upper_arm");
+                BoneModel lower = sk.findBone("lower_arm");
+                SlotModel limbSlot = new SlotModel();
+                limbSlot.skeleton = sk;
+                limbSlot.name = "limb";
+                limbSlot.bone = upper;
+                MeshAttachmentModel limbMesh = new MeshAttachmentModel();
+                limbMesh.slot = limbSlot;
+                limbMesh.name = "limb_mesh";
+                // 3 vertices along the limb in upper_arm local space: shoulder (0,0), elbow (100,0), wrist (200,0)
+                limbMesh.vertices.addAll(0f, 0f, 100f, 0f, 200f, 0f);
+                limbMesh.triangles.addAll((short) 0, (short) 1, (short) 2);
+                limbSlot.activeAttachment = limbMesh;
+                sk.slots.add(limbSlot);
+
+                // Selective bone weighting via weights.auto_bind
+                String wResp = callToolOk(mcp, 4, "weights.auto_bind",
+                        "{\"slot\":\"limb\",\"bones\":[\"upper_arm\",\"lower_arm\"],\"falloffPower\":3.0}");
+                assertTrue("selective bonesUsed=2: " + wResp, wResp.contains("bonesUsed") && wResp.contains("2"));
+
+                // Rest pose LBS must have zero drift
+                float[] restWorld = HeadlessRigPreviewRenderer.computeDeformedMeshWorldVertices(limbSlot, limbMesh, List.of());
+                assertTrue("rest wrist X=200 (" + restWorld[4] + ")", Math.abs(restWorld[4] - 200.0f) < 0.05f);
+                assertTrue("rest wrist Y=100 (" + restWorld[5] + ")", Math.abs(restWorld[5] - 100.0f) < 0.05f);
+
+                // Bend lower_arm by +90 deg -> shoulder stays at (0,100), wrist swings upward near (100, 200)!
+                lower.animateRotation = 90.0f;
+                float[] bentWorld = HeadlessRigPreviewRenderer.computeDeformedMeshWorldVertices(limbSlot, limbMesh, List.of());
+                assertTrue("shoulder stays anchored near (0,100)", Math.abs(bentWorld[0]) < 2.0f && Math.abs(bentWorld[1] - 100.0f) < 2.0f);
+                assertTrue("wrist bends upward via LBS (Y=" + bentWorld[5] + ")", bentWorld[5] > 180.0f);
+
+                // Displace a WarpDeformer targeting "limb" and verify vertices deform further
+                WarpDeformer warp = WarpDeformer.createUniform("limb_warp", "LimbWarp", sk.name,
+                        3, 3, -20f, 60f, 240f, 180f, List.of("limb"));
+                for (int r = 0; r < warp.rows; r++) {
+                    for (int c = 0; c < warp.cols; c++) {
+                        warp.setControlPoint(r, c, warp.getControlPointX(r, c), warp.getControlPointY(r, c) + 25.0f);
+                    }
+                }
+                WarpDeformerManager.addOrUpdate(warp);
+                float[] warpedWorld = HeadlessRigPreviewRenderer.computeDeformedMeshWorldVertices(limbSlot, limbMesh, List.of(warp));
+                assertTrue("warp deformer shifts vertex Y by +25 (" + warpedWorld[1] + " vs " + bentWorld[1] + ")",
+                        Math.abs((warpedWorld[1] - bentWorld[1]) - 25.0f) < 1.0f);
+                WarpDeformerManager.clear();
+
+                // 3) Clipping Mask + MULTIPLY Blend Mode verification in HeadlessRigPreviewRenderer
+                SkeletonModel maskSk = new SkeletonModel();
+                maskSk.name = "MaskQA";
+                BoneModel rootB = new BoneModel();
+                rootB.skeleton = maskSk; rootB.name = "root";
+                maskSk.bones.add(rootB);
+
+                // Base white 60x60 square at (0, 200)
+                BufferedImage whiteImg = new BufferedImage(60, 60, BufferedImage.TYPE_INT_ARGB);
+                for (int y = 0; y < 60; y++) for (int x = 0; x < 60; x++) whiteImg.setRGB(x, y, 0xFFFFFFFF);
+                ImageIO.write(whiteImg, "PNG", ws.resolve("base.png").toFile());
+                // Oversized red 120x120 multiply layer clipped to "base"
+                BufferedImage redImg = new BufferedImage(120, 120, BufferedImage.TYPE_INT_ARGB);
+                for (int y = 0; y < 120; y++) for (int x = 0; x < 120; x++) redImg.setRGB(x, y, 0xFFFF0000);
+                ImageIO.write(redImg, "PNG", ws.resolve("clip_red.png").toFile());
+
+                SlotModel baseSl = new SlotModel();
+                baseSl.skeleton = maskSk; baseSl.name = "base"; baseSl.bone = rootB;
+                RegionAttachmentModel baseReg = new RegionAttachmentModel();
+                baseReg.name = "base"; baseReg.imagePath = "base"; baseReg.x = 0; baseReg.y = 200; baseReg.width = 60; baseReg.height = 60;
+                baseSl.activeAttachment = baseReg;
+                SlotModel clipSl = new SlotModel();
+                clipSl.skeleton = maskSk; clipSl.name = "clip_red"; clipSl.bone = rootB;
+                RegionAttachmentModel clipReg = new RegionAttachmentModel();
+                clipReg.name = "clip_red"; clipReg.imagePath = "clip_red"; clipReg.x = 0; clipReg.y = 200; clipReg.width = 120; clipReg.height = 120;
+                clipSl.activeAttachment = clipReg;
+                maskSk.slots.add(baseSl, clipSl);
+
+                SlotCompositingManager.setProfile(new SlotCompositingProfile(
+                        "MaskQA", "clip_red", ExtendedBlendMode.MULTIPLY, List.of("base"), false, "", 0f, "", 0f));
+                BufferedImage compImg = HeadlessRigPreviewRenderer.renderRichToImage(maskSk,
+                        new HeadlessRigPreviewRenderer.RichRenderOptions(
+                                new HeadlessRigPreviewRenderer.RenderOptions(256, 256, true, false, false, false, 1.0f),
+                                ws, true, false, false, StagePostProcessConfig.OutputMode.TRANSPARENT_ALPHA));
+                // Count opaque red pixels: must be <= 60*60 + small tolerance (clipped to base, NOT 120*120 = 14400!)
+                int opaqueRed = 0;
+                for (int y = 0; y < compImg.getHeight(); y++) {
+                    for (int x = 0; x < compImg.getWidth(); x++) {
+                        int argb = compImg.getRGB(x, y);
+                        int a = (argb >>> 24) & 0xFF, r = (argb >>> 16) & 0xFF, g = (argb >>> 8) & 0xFF;
+                        if (a > 200 && r > 220 && g < 30) opaqueRed++;
+                    }
+                }
+                assertTrue("clipping mask constrained 120x120 multiply layer to ~60x60 base (" + opaqueRed + " px)",
+                        opaqueRed >= 3000 && opaqueRed <= 4200);
+
+                // 4) Real animation playback in webp_anim (plays authored keyframes, not root rocking)
+                lower.animateRotation = 0.0f;
+                callToolOk(mcp, 5, "animation.upsert", "{\"name\":\"slash\",\"loop\":true}");
+                callToolOk(mcp, 6, "animation.set_keyframes",
+                        "{\"animation\":\"slash\",\"bone\":\"lower_arm\",\"channel\":\"rotate\",\"times\":[0,0.5,1.0],\"values\":[0,60,0]}");
+                callToolOk(mcp, 7, "animation.set_keyframes",
+                        "{\"animation\":\"slash\",\"bone\":\"upper_arm\",\"channel\":\"translate_y\",\"times\":[0,0.5,1.0],\"values\":[0,-20,0]}");
+                callToolOk(mcp, 8, "export.asset",
+                        "{\"format\":\"webp_anim\",\"animation\":\"slash\",\"outputPath\":\"slash.webp\",\"width\":128,\"height\":128,\"frameCount\":6,\"durationMs\":80,\"drawBones\":false}");
+                var webpHdr = ModernMediaExportBridge.decodeAnimatedWebpHeader(Files.readAllBytes(ws.resolve("slash.webp")));
+                assertEquals("real anim webp 6 frames", 6, webpHdr.frameCount());
+                assertEquals("real anim webp 128px", 128, webpHdr.width());
+                assertEquals("root rotation untouched after export", 0.0f, sk.bones.first().animateRotation);
+
+                // 5) Multi-axis 2.5D WarpDeformer accumulation (ParamAngleX Yaw + ParamAngleY Pitch simultaneously!)
+                callToolOk(mcp, 9, "deform.create_warp",
+                        "{\"id\":\"limb_warp\",\"name\":\"Limb25DWarp\",\"slot\":\"limb\",\"cols\":4,\"rows\":4,\"x\":-20,\"y\":60,\"width\":240,\"height\":180}");
+                callToolOk(mcp, 10, "puppet.init_vtuber_params", "{}");
+                callToolOk(mcp, 11, "puppet.bind_keyforms",
+                        "{\"param\":\"ParamAngleX\",\"targetWarp\":\"limb_warp\",\"warpMode\":\"yaw_25d\",\"strength\":1.0}");
+                callToolOk(mcp, 12, "puppet.bind_keyforms",
+                        "{\"param\":\"ParamAngleY\",\"targetWarp\":\"limb_warp\",\"warpMode\":\"pitch_25d\",\"strength\":1.0}");
+                callToolOk(mcp, 13, "puppet.set_params_and_expression",
+                        "{\"params\":{\"ParamAngleX\":30,\"ParamAngleY\":30},\"apply\":true}");
+                WarpDeformer wdAccum = WarpDeformerManager.get("limb_warp");
+                assertNotNull("limb_warp active", wdAccum);
+                float midXBefore = wdAccum.restX + wdAccum.restWidth * 0.5f;
+                float midYBefore = wdAccum.restY + wdAccum.restHeight * 0.5f;
+                com.badlogic.gdx.math.Vector2 midEval = new com.badlogic.gdx.math.Vector2();
+                wdAccum.evaluate(0.5f, 0.5f, midEval);
+                assertTrue("2.5D Yaw+Pitch accumulated X shift (" + (midEval.x - midXBefore) + ")",
+                        Math.abs(midEval.x - midXBefore) > 3.0f);
+                assertTrue("2.5D Yaw+Pitch accumulated Y shift (" + (midEval.y - midYBefore) + ")",
+                        Math.abs(midEval.y - midYBefore) > 2.0f);
+                callToolOk(mcp, 14, "export.asset",
+                        "{\"format\":\"webp_anim\",\"outputPath\":\"tracking.webp\",\"width\":128,\"height\":128,\"frameCount\":6,\"durationMs\":50,\"puppetTrack\":[{\"t\":0,\"params\":{\"ParamAngleX\":0,\"ParamAngleY\":0}},{\"t\":0.15,\"params\":{\"ParamAngleX\":-30,\"ParamAngleY\":20}},{\"t\":0.30,\"params\":{\"ParamAngleX\":0,\"ParamAngleY\":0}}]}");
+                var trackHdr = ModernMediaExportBridge.decodeAnimatedWebpHeader(Files.readAllBytes(ws.resolve("tracking.webp")));
+                assertEquals("puppetTrack 2.5D tracking webp 6 frames", 6, trackHdr.frameCount());
+
+                // 6) Exact affine region scaling on 90-deg rotated bone (blink = vertical squish, zero 8px mouth inflation!)
+                //    + upper-anchored unipolar ParamEyeLOpen (min=0, default=1, max=1) + live 2-bone IK evaluation!
+                SkeletonModel affSk = new SkeletonModel();
+                affSk.name = "AffineQA";
+                BoneModel affRoot = new BoneModel(); affRoot.skeleton = affSk; affRoot.name = "root"; affSk.bones.add(affRoot);
+                BoneModel eyeBone = new BoneModel();
+                eyeBone.skeleton = affSk; eyeBone.name = "eye_test"; eyeBone.parent = affRoot;
+                eyeBone.setupX = 0; eyeBone.setupY = 100; eyeBone.setupRotation = 90.0f;
+                eyeBone.animateX = 0; eyeBone.animateY = 100; eyeBone.animateRotation = 90.0f;
+                eyeBone.animateScaleX = 0.10f; eyeBone.animateScaleY = 1.0f; // 90-deg bone local X = world VERTICAL!
+                affSk.bones.add(eyeBone);
+                BufferedImage eyePng = new BufferedImage(40, 40, BufferedImage.TYPE_INT_ARGB);
+                for (int y = 0; y < 40; y++) for (int x = 0; x < 40; x++) eyePng.setRGB(x, y, 0xFF00AAFF);
+                ImageIO.write(eyePng, "PNG", ws.resolve("eye_test.png").toFile());
+                SlotModel eyeSlot = new SlotModel(); eyeSlot.skeleton = affSk; eyeSlot.name = "eye_test"; eyeSlot.bone = eyeBone;
+                RegionAttachmentModel eyeReg = new RegionAttachmentModel();
+                eyeReg.name = "eye_test"; eyeReg.imagePath = "eye_test.png";
+                eyeReg.width = 40; eyeReg.height = 40; eyeReg.rotation = -90.0f; // counter-rotated to appear upright
+                eyeSlot.activeAttachment = eyeReg;
+                affSk.slots.add(eyeSlot);
+                BufferedImage blinkRender = HeadlessRigPreviewRenderer.renderRichToImage(affSk,
+                        new HeadlessRigPreviewRenderer.RichRenderOptions(
+                                new HeadlessRigPreviewRenderer.RenderOptions(200, 200, true, false, false, false, 1.0f),
+                                ws, true, false, false, StagePostProcessConfig.OutputMode.TRANSPARENT_ALPHA),
+                        new float[] { 100f, 150f, 1.0f });
+                int bMinX = 200, bMaxX = -1, bMinY = 200, bMaxY = -1;
+                for (int y = 0; y < 200; y++) for (int x = 0; x < 200; x++) {
+                    if (((blinkRender.getRGB(x, y) >>> 24) & 0xFF) > 128) {
+                        if (x < bMinX) bMinX = x; if (x > bMaxX) bMaxX = x;
+                        if (y < bMinY) bMinY = y; if (y > bMaxY) bMaxY = y;
+                    }
+                }
+                int blinkW = bMaxX - bMinX + 1;
+                int blinkH = bMaxY - bMinY + 1;
+                assertTrue("90-deg bone scaleX=0.10 squishes eye VERTICALLY (w=" + blinkW + ", h=" + blinkH + ")",
+                        blinkW >= 34 && blinkH <= 6);
+
+                // Upper-anchored unipolar ParamEyeLOpen (0=closed -> 1=open)
+                callToolOk(mcp, 15, "puppet.bind_keyforms",
+                        "{\"param\":\"ParamEyeLOpen\",\"targetBone\":\"upper_arm\",\"minScaleX\":-0.85}");
+                callToolOk(mcp, 16, "puppet.set_params_and_expression",
+                        "{\"params\":{\"ParamEyeLOpen\":1.0},\"apply\":true}");
+                assertTrue("ParamEyeLOpen=1.0 is identity scaleX=1.0", Math.abs(upper.animateScaleX - 1.0f) < 1.0e-3f);
+                callToolOk(mcp, 17, "puppet.set_params_and_expression",
+                        "{\"params\":{\"ParamEyeLOpen\":0.0},\"apply\":true}");
+                assertTrue("ParamEyeLOpen=0.0 applies minScaleX=-0.85 -> 0.15 (" + upper.animateScaleX + ")",
+                        Math.abs(upper.animateScaleX - 0.15f) < 1.0e-3f);
+                // Restore open eye scale (1.0) before running 2-bone IK test on upper_arm -> lower_arm
+                callToolOk(mcp, 18, "puppet.set_params_and_expression",
+                        "{\"params\":{\"ParamEyeLOpen\":1.0},\"apply\":true}");
+
+                // Live 2-bone analytic IK evaluation
+                callToolOk(mcp, 19, "ik.create_fabrik",
+                        "{\"name\":\"arm_ik\",\"startBone\":\"upper_arm\",\"chainLength\":2,\"targetBone\":\"arm_ik_t\",\"bendPositive\":true}");
+                BoneModel ikTarget = sk.findBone("arm_ik_t");
+                assertNotNull("auto-created IK target exists", ikTarget);
+                ikTarget.animateX = 120.0f;
+                ikTarget.animateY = 180.0f;
+                HeadlessRigPreviewRenderer.solveActiveIkConstraints(sk);
+                AutoRigTemplateEngine.BoneWorldTransform tipTf = AutoRigTemplateEngine.computeWorldTransform(lower, true);
+                float tipX = tipTf.localToWorldX(lower.length, 0.0f);
+                float tipY = tipTf.localToWorldY(lower.length, 0.0f);
+                assertTrue("2-bone IK reaches target within 2px (err=" + Math.hypot(tipX - 120f, tipY - 180f) + ")",
+                        Math.hypot(tipX - 120.0f, tipY - 180.0f) < 2.0f);
+
+                // Slot opacity crossfade (blink closed lash) & slot_alpha animation timeline
+                callToolOk(mcp, 20, "slot.upsert",
+                        "{\"name\":\"lash_closed\",\"bone\":\"upper_arm\",\"visible\":true,\"opacity\":0.0,\"blendMode\":\"NORMAL\"}");
+                SlotModel lashSlot = sk.findSlot("lash_closed");
+                assertNotNull("lash_closed slot created", lashSlot);
+                assertTrue("lash_closed starts transparent", Math.abs(lashSlot.setupColor.a) < 1.0e-3f);
+                callToolOk(mcp, 21, "puppet.bind_keyforms",
+                        "{\"param\":\"ParamEyeLOpen\",\"targetSlot\":\"lash_closed\",\"stops\":[0.0,0.25,1.0],\"minOpacity\":1.0,\"midOpacity\":0.0,\"maxOpacity\":0.0}");
+                callToolOk(mcp, 22, "puppet.set_params_and_expression",
+                        "{\"params\":{\"ParamEyeLOpen\":0.0},\"apply\":true}");
+                assertTrue("lash_closed crossfades to 1.0 at ParamEyeLOpen=0.0 (" + lashSlot.animateColor.a + ")",
+                        Math.abs(lashSlot.animateColor.a - 1.0f) < 1.0e-3f);
+                callToolOk(mcp, 23, "puppet.set_params_and_expression",
+                        "{\"params\":{\"ParamEyeLOpen\":1.0},\"apply\":true}");
+                assertTrue("lash_closed returns to 0.0 at ParamEyeLOpen=1.0 (" + lashSlot.animateColor.a + ")",
+                        Math.abs(lashSlot.animateColor.a) < 1.0e-3f);
+                callToolOk(mcp, 24, "animation.set_keyframes",
+                        "{\"animation\":\"attack\",\"slot\":\"lash_closed\",\"channel\":\"slot_alpha\",\"times\":[0.0,0.5,1.0],\"values\":[0.0,0.9,0.0]}");
+
+                // 2D coupled (ParamAngleX x ParamAngleY) 3D Ellipsoidal Head Projection (sphere_head_25d):
+                // guarantees 0.000px rest error, coupled diagonal 3D rotation, and strict monotonic ordering
+                // so far eye & brow can NEVER cross/collide with outer hair or star clip!
+                callToolOk(mcp, 25, "deform.create_warp",
+                        "{\"id\":\"head_sphere_3d\",\"slots\":[\"arm_mesh\",\"lash_closed\"],\"anchorBone\":\"upper_arm\",\"cols\":7,\"rows\":7,\"x\":-100,\"y\":-100,\"width\":200,\"height\":200}");
+                callToolOk(mcp, 26, "puppet.bind_keyforms",
+                        "{\"paramX\":\"ParamAngleX\",\"paramY\":\"ParamAngleY\",\"targetWarp\":\"head_sphere_3d\",\"warpMode\":\"sphere_head_25d\",\"maxYawDeg\":24,\"maxPitchDeg\":18,\"depthScale\":0.85}");
+                WarpDeformer spW = WarpDeformerManager.get("head_sphere_3d");
+                assertNotNull("head_sphere_3d warp created", spW);
+                assertEquals("deform.create_warp populates targetSlotNames from slots alias", 2, spW.targetSlotNames.size());
+                assertEquals("anchorBoneName preserved", "upper_arm", spW.anchorBoneName);
+                callToolOk(mcp, 27, "puppet.set_params_and_expression",
+                        "{\"params\":{\"ParamAngleX\":0,\"ParamAngleY\":0},\"apply\":true}");
+                float[] probeRest = { 0f, 0f, 35f, 10f, 75f, 10f };
+                spW.deformVertices(probeRest, 0, 3, 2);
+                assertTrue("sphere_head_25d rest (0,0) has 0px drift",
+                        Math.hypot(probeRest[0], probeRest[1]) < 1.0e-3f);
+                callToolOk(mcp, 28, "puppet.set_params_and_expression",
+                        "{\"params\":{\"ParamAngleX\":30,\"ParamAngleY\":20},\"apply\":true}");
+                float[] probeTurn = { 0f, 0f, 35f, 10f, 75f, 10f };
+                spW.deformVertices(probeTurn, 0, 3, 2);
+                assertTrue("sphere_head_25d (+30,+20) rotates center right & up (" + probeTurn[0] + "," + probeTurn[1] + ")",
+                        probeTurn[0] > 10.0f && probeTurn[1] > 4.0f);
+                assertTrue("sphere_head_25d preserves strict monotonic order farEye < farHair ("
+                        + probeTurn[2] + " < " + probeTurn[4] + ")", probeTurn[2] + 12.0f < probeTurn[4]);
+
+                // Multi-depth 2.5D parallax: front bangs (zOffset=+0.8) MUST slide strictly ahead of face_contour_25d (zOffset=0.0),
+                // while back hair (zOffset=-0.8) shifts in the OPPOSITE direction (-X) under identical +yaw!
+                callToolOk(mcp, 29, "deform.create_warp",
+                        "{\"id\":\"face_contour_w\",\"targetSlots\":[\"arm_mesh\"],\"anchorBone\":\"upper_arm\",\"cols\":7,\"rows\":7,\"x\":-100,\"y\":-100,\"width\":200,\"height\":200}");
+                callToolOk(mcp, 30, "puppet.bind_keyforms",
+                        "{\"paramX\":\"ParamAngleX\",\"paramY\":\"ParamAngleY\",\"targetWarp\":\"face_contour_w\",\"warpMode\":\"face_contour_25d\",\"maxYawDeg\":24,\"maxPitchDeg\":18,\"depthScale\":0.45,\"zOffset\":0.0}");
+                callToolOk(mcp, 31, "deform.create_warp",
+                        "{\"id\":\"bangs_front_w\",\"targetSlots\":[\"lash_closed\"],\"anchorBone\":\"upper_arm\",\"cols\":7,\"rows\":7,\"x\":-100,\"y\":-100,\"width\":200,\"height\":200}");
+                callToolOk(mcp, 32, "puppet.bind_keyforms",
+                        "{\"paramX\":\"ParamAngleX\",\"paramY\":\"ParamAngleY\",\"targetWarp\":\"bangs_front_w\",\"warpMode\":\"hair_layer_25d\",\"maxYawDeg\":24,\"maxPitchDeg\":18,\"depthScale\":0.65,\"zOffset\":0.85,\"rootZScale\":0.25}");
+                callToolOk(mcp, 33, "deform.create_warp",
+                        "{\"id\":\"hair_back_w\",\"targetSlots\":[\"arm_mesh\"],\"anchorBone\":\"upper_arm\",\"cols\":7,\"rows\":7,\"x\":-100,\"y\":-100,\"width\":200,\"height\":200}");
+                callToolOk(mcp, 34, "puppet.bind_keyforms",
+                        "{\"paramX\":\"ParamAngleX\",\"paramY\":\"ParamAngleY\",\"targetWarp\":\"hair_back_w\",\"warpMode\":\"hair_layer_25d\",\"maxYawDeg\":24,\"maxPitchDeg\":18,\"depthScale\":0.0,\"zOffset\":-0.85,\"nearFill\":0.0}");
+                callToolOk(mcp, 35, "puppet.set_params_and_expression",
+                        "{\"params\":{\"ParamAngleX\":30,\"ParamAngleY\":0},\"apply\":true}");
+                float[] pFace = { 0f, 10f };
+                float[] pBangs = { 0f, 10f };
+                float[] pBack = { 0f, 10f };
+                WarpDeformerManager.get("face_contour_w").deformVertices(pFace, 0, 1, 2);
+                WarpDeformerManager.get("bangs_front_w").deformVertices(pBangs, 0, 1, 2);
+                WarpDeformerManager.get("hair_back_w").deformVertices(pBack, 0, 1, 2);
+                assertTrue("front bangs slide strictly ahead of face_contour (" + pBangs[0] + " > " + pFace[0] + ")",
+                        pBangs[0] > pFace[0] + 10.0f);
+                assertTrue("negative-Z back hair shifts opposite (-X) under +yaw (" + pBack[0] + " < -10)",
+                        pBack[0] < -10.0f);
+
+                // Anatomical Loomis-plane 3D skull: chin tip (ny=-0.82) MUST swing in cohesive skeletal alignment
+                // directly beneath mouth (ny=-0.45) instead of staying behind like a round balloon!
+                callToolOk(mcp, 36, "deform.create_warp",
+                        "{\"id\":\"loomis_face_w\",\"targetSlots\":[\"arm_mesh\"],\"anchorBone\":\"upper_arm\",\"cols\":7,\"rows\":7,\"x\":-100,\"y\":-100,\"width\":200,\"height\":200}");
+                callToolOk(mcp, 37, "puppet.bind_keyforms",
+                        "{\"paramX\":\"ParamAngleX\",\"paramY\":\"ParamAngleY\",\"targetWarp\":\"loomis_face_w\",\"warpMode\":\"loomis_face_25d\",\"maxYawDeg\":26,\"maxPitchDeg\":20,\"depthScale\":0.84,\"zOffset\":0.0}");
+                callToolOk(mcp, 38, "puppet.set_params_and_expression",
+                        "{\"params\":{\"ParamAngleX\":30,\"ParamAngleY\":0},\"apply\":true}");
+                float[] pLoomis = { 0f, -45f, 0f, -82f, -55f, -20f, 55f, -20f }; // mouth, chin, left/right cheeks
+                WarpDeformerManager.get("loomis_face_w").deformVertices(pLoomis, 0, 4, 2);
+                assertTrue("loomis_face_25d swings chin tip cleanly with mouth (" + pLoomis[2] + " vs " + pLoomis[0] + ")",
+                        pLoomis[2] > 14.0f && Math.abs(pLoomis[2] - pLoomis[0]) < 4.0f);
+                float turnedFaceW = pLoomis[6] - pLoomis[4];
+                assertTrue("loomis_face_25d preserves natural face width without squishing or ballooning (" + turnedFaceW + ")",
+                        turnedFaceW >= 100.0f && turnedFaceW <= 112.0f);
+
+                // Cylindrical High-ROM live25d_face: guarantees 0.000px rest error, genuine asymmetric 3/4 cheek ratio
+                // (broad expansive near cheek >= 1.50x far cheek!), full solid face width, cohesive chin-mouth alignment,
+                // true pitch-up crown foreshortening, and smooth convex pitch-down dome (zero 12:00 M-pinch dent!).
+                callToolOk(mcp, 39, "deform.create_warp",
+                        "{\"id\":\"live25d_face_w\",\"targetSlots\":[\"arm_mesh\"],\"anchorBone\":\"upper_arm\",\"cols\":9,\"rows\":9,\"x\":-100,\"y\":-100,\"width\":200,\"height\":200}");
+                callToolOk(mcp, 40, "puppet.bind_keyforms",
+                        "{\"paramX\":\"ParamAngleX\",\"paramY\":\"ParamAngleY\",\"targetWarp\":\"live25d_face_w\",\"warpMode\":\"live25d_face\",\"maxYawDeg\":32,\"maxPitchDeg\":20,\"depthScale\":1.0,\"zOffset\":0.0}");
+                callToolOk(mcp, 41, "puppet.set_params_and_expression",
+                        "{\"params\":{\"ParamAngleX\":0,\"ParamAngleY\":0},\"apply\":true}");
+                float[] pL25Rest = { 0f, -45f, 0f, -82f, -55f, -20f, 55f, -20f };
+                WarpDeformerManager.get("live25d_face_w").deformVertices(pL25Rest, 0, 4, 2);
+                assertTrue("live25d_face rest (0,0) has 0px drift", Math.hypot(pL25Rest[0], pL25Rest[1] + 45f) < 1.0e-3f);
+                callToolOk(mcp, 42, "puppet.set_params_and_expression",
+                        "{\"params\":{\"ParamAngleX\":30,\"ParamAngleY\":0},\"apply\":true}");
+                float[] pL25Turn = { 0f, -45f, 0f, -82f, -55f, -20f, 55f, -20f }; // mouth, chin, nearCheek(-55), farCheek(+55)
+                WarpDeformerManager.get("live25d_face_w").deformVertices(pL25Turn, 0, 4, 2);
+                float l25NearCheekW = pL25Turn[2] - pL25Turn[4];
+                float l25FarCheekW = pL25Turn[6] - pL25Turn[2];
+                float l25TotalW = pL25Turn[6] - pL25Turn[4];
+                assertTrue("live25d_face produces true high-ROM 3/4 nearCheek > 1.50x farCheek ("
+                        + l25NearCheekW + " vs " + l25FarCheekW + ")", l25NearCheekW > l25FarCheekW * 1.50f);
+                assertTrue("live25d_face preserves solid face width >= 98 (" + l25TotalW + ")", l25TotalW >= 98.0f);
+                assertTrue("live25d_face keeps chin & mouth aligned (" + pL25Turn[2] + " vs " + pL25Turn[0] + ")",
+                        Math.abs(pL25Turn[2] - pL25Turn[0]) < 6.0f);
+                // Pitch up: top crown (y=98) foreshortens downward instead of stretching upward into an egg!
+                callToolOk(mcp, 43, "puppet.set_params_and_expression",
+                        "{\"params\":{\"ParamAngleX\":0,\"ParamAngleY\":30},\"apply\":true}");
+                float[] pL25Up = { 0f, 98f, 0f, 0f };
+                WarpDeformerManager.get("live25d_face_w").deformVertices(pL25Up, 0, 2, 2);
+                assertTrue("live25d_face foreshortens crown downward on look_up (" + pL25Up[1] + " < 94)",
+                        pL25Up[1] < 94.0f);
+                // Pitch down: smooth convex 12:00 dome (center crown >= side crown, zero M-shaped pinch dent!)
+                callToolOk(mcp, 44, "puppet.set_params_and_expression",
+                        "{\"params\":{\"ParamAngleX\":0,\"ParamAngleY\":-30},\"apply\":true}");
+                float[] pL25Down = { 0f, 98f, 45f, 98f };
+                WarpDeformerManager.get("live25d_face_w").deformVertices(pL25Down, 0, 2, 2);
+                assertTrue("live25d_face keeps 12:00 crown dome convex on look_down (" + pL25Down[1] + " >= " + pL25Down[3] + ")",
+                        pL25Down[1] >= pL25Down[3] - 0.5f);
+                // Rigid 3D-anchored accessory mode (hairpins/clips): zero near-side pancake stretch, clean far-side foreshortening!
+                callToolOk(mcp, 45, "deform.create_warp",
+                        "{\"id\":\"live25d_acc_w\",\"targetSlots\":[\"arm_mesh\"],\"anchorBone\":\"upper_arm\",\"cols\":5,\"rows\":5,\"x\":-100,\"y\":-100,\"width\":200,\"height\":200}");
+                callToolOk(mcp, 46, "puppet.bind_keyforms",
+                        "{\"paramX\":\"ParamAngleX\",\"paramY\":\"ParamAngleY\",\"targetWarp\":\"live25d_acc_w\",\"warpMode\":\"live25d_accessory\",\"maxYawDeg\":31,\"maxPitchDeg\":20,\"depthScale\":0.94,\"zOffset\":0.06,\"anchorNx\":0.65,\"anchorNy\":0.34}");
+                callToolOk(mcp, 47, "puppet.set_params_and_expression",
+                        "{\"params\":{\"ParamAngleX\":-30,\"ParamAngleY\":0},\"apply\":true}");
+                float[] pAccNear = { 50f, 34f, 80f, 34f }; // 30px wide hairpin on near side
+                WarpDeformerManager.get("live25d_acc_w").deformVertices(pAccNear, 0, 2, 2);
+                float accNearW = pAccNear[2] - pAccNear[0];
+                assertTrue("live25d_accessory prevents near-side horizontal pancake stretch (" + accNearW + ")",
+                        accNearW >= 29.0f && accNearW <= 33.0f);
+                callToolOk(mcp, 48, "puppet.set_params_and_expression",
+                        "{\"params\":{\"ParamAngleX\":30,\"ParamAngleY\":0},\"apply\":true}");
+                float[] pAccFar = { 50f, 34f, 80f, 34f };
+                WarpDeformerManager.get("live25d_acc_w").deformVertices(pAccFar, 0, 2, 2);
+                float accFarW = pAccFar[2] - pAccFar[0];
+                assertTrue("live25d_accessory foreshortens cleanly on far side (" + accFarW + ")",
+                        accFarW >= 13.0f && accFarW <= 20.0f);
+
+                // Commercial 35:65 High-ROM Architecture:
+                // 1) Hierarchical parent-child WarpDeformer chaining (live25d_eye_child -> live25d_features_3565)
+                // 2) Occiput back-of-head cranium expansion (live25d_occiput_3565)
+                // 3) V-chin swinging cleanly past neck edge (live25d_face_3565)
+                // 4) Per-vertex ArtMesh keyforms (MESH_VERTICES) + dynamic Z-order (SLOT_DRAW_ORDER)
+                callToolOk(mcp, 49, "deform.create_warp",
+                        "{\"id\":\"occiput_3565_w\",\"targetSlots\":[\"arm_mesh\"],\"anchorBone\":\"upper_arm\",\"cols\":9,\"rows\":9,\"x\":-140,\"y\":-140,\"width\":280,\"height\":280}");
+                callToolOk(mcp, 50, "puppet.bind_keyforms",
+                        "{\"paramX\":\"ParamAngleX\",\"paramY\":\"ParamAngleY\",\"targetWarp\":\"occiput_3565_w\",\"warpMode\":\"live25d_occiput_3565\",\"maxYawDeg\":34,\"maxPitchDeg\":20,\"depthScale\":1.0,\"zOffset\":-0.12}");
+                callToolOk(mcp, 51, "deform.create_warp",
+                        "{\"id\":\"face_3565_w\",\"targetSlots\":[\"arm_mesh\"],\"anchorBone\":\"upper_arm\",\"cols\":9,\"rows\":9,\"x\":-140,\"y\":-140,\"width\":280,\"height\":280}");
+                callToolOk(mcp, 52, "puppet.bind_keyforms",
+                        "{\"paramX\":\"ParamAngleX\",\"paramY\":\"ParamAngleY\",\"targetWarp\":\"face_3565_w\",\"warpMode\":\"live25d_face_3565\",\"maxYawDeg\":34,\"maxPitchDeg\":20,\"depthScale\":1.0,\"zOffset\":0.0}");
+                callToolOk(mcp, 53, "deform.create_warp",
+                        "{\"id\":\"feat_parent_w\",\"targetSlots\":[],\"anchorBone\":\"upper_arm\",\"cols\":9,\"rows\":9,\"x\":-140,\"y\":-140,\"width\":280,\"height\":280}");
+                callToolOk(mcp, 54, "puppet.bind_keyforms",
+                        "{\"paramX\":\"ParamAngleX\",\"paramY\":\"ParamAngleY\",\"targetWarp\":\"feat_parent_w\",\"warpMode\":\"live25d_features_3565\",\"maxYawDeg\":34,\"maxPitchDeg\":20,\"depthScale\":1.0,\"zOffset\":0.10}");
+                callToolOk(mcp, 55, "deform.create_warp",
+                        "{\"id\":\"eye_child_w\",\"parentDeformer\":\"feat_parent_w\",\"targetSlots\":[\"arm_mesh\"],\"cols\":5,\"rows\":5,\"x\":10,\"y\":-20,\"width\":50,\"height\":40}");
+                callToolOk(mcp, 56, "puppet.bind_keyforms",
+                        "{\"paramX\":\"ParamAngleX\",\"paramY\":\"ParamAngleY\",\"targetWarp\":\"eye_child_w\",\"warpMode\":\"live25d_eye_child\",\"maxYawDeg\":34,\"maxPitchDeg\":20,\"depthScale\":1.0,\"sideBias\":1.0}");
+                callToolOk(mcp, 57, "puppet.bind_keyforms",
+                        "{\"param\":\"ParamAngleX\",\"targetDrawOrderSlot\":\"limb\",\"minOrder\":-5,\"midOrder\":0,\"maxOrder\":5}");
+                callToolOk(mcp, 58, "puppet.bind_keyforms",
+                        "{\"param\":\"ParamAngleX\",\"targetMeshSlot\":\"limb\",\"meshMode\":\"face_jaw_3565\",\"strength\":1.0}");
+                callToolOk(mcp, 59, "puppet.set_params_and_expression",
+                        "{\"params\":{\"ParamAngleX\":-30,\"ParamAngleY\":0},\"apply\":true}");
+                // Verify true 3D counter-parallax occiput blooms outward behind the near temple (prevents squashed 2D head!)
+                float[] pOcc = { 90f, 35f, -90f, 35f };
+                WarpDeformerManager.get("occiput_3565_w").deformVertices(pOcc, 0, 2, 2);
+                assertTrue("occiput_3565 preserves full spherical 3D back-of-head volume without flat collapse or ponytail bulge (" + pOcc[0] + ")",
+                        pOcc[0] > 90.0f && pOcc[0] < 128.0f);
+                // Verify 4-Law 3/4 facial geometry: cohesive clockwise roll tilt (far eye UP, near eye DOWN ~7-12 deg),
+                // eyes/mid-face proud ahead of receded chin along the tilted facial axis, and broad open near cheek!
+                float[] pF3565 = { 0f, -100f, 66f, -20f, -66f, -20f }; // chin, nearCheek(+66), farCheek(-66)
+                WarpDeformerManager.get("face_3565_w").deformVertices(pF3565, 0, 3, 2);
+                float[] pFeatEyes = { 0f, 0f, -44f, 0f, 44f, 0f }; // center, farEye(-44), nearEye(+44)
+                WarpDeformerManager.get("feat_parent_w").deformVertices(pFeatEyes, 0, 3, 2);
+                float eyeDx = pFeatEyes[4] - pFeatEyes[2];
+                float eyeDy = pFeatEyes[5] - pFeatEyes[3]; // Y-up: negative on left turn (far eye higher than near eye!)
+                float eyeTiltDeg = (float) Math.toDegrees(Math.atan2(-eyeDy, eyeDx));
+                assertTrue("Law 1 facial-plane yaw-coupled roll tilt lands in [6, 13] deg (" + eyeTiltDeg + ")",
+                        eyeTiltDeg >= 6.0f && eyeTiltDeg <= 13.0f);
+                float rollCos = (float) Math.cos(Math.toRadians(eyeTiltDeg));
+                float rollSin = (float) Math.sin(Math.toRadians(eyeTiltDeg));
+                // Project eye center & chin onto the rolled horizontal head axis (unrolls the rigid ~9.5 deg head tilt)
+                float eyeAlongHead = pFeatEyes[0] * rollCos - pFeatEyes[1] * rollSin;
+                float chinAlongHead = pF3565[0] * rollCos - pF3565[1] * rollSin;
+                float near3565 = pF3565[2] - pFeatEyes[0];
+                float far3565 = pFeatEyes[0] - pF3565[4];
+                assertTrue("eyes/mid-face stay proud ahead of receded chin along tilted facial axis (eye="
+                        + eyeAlongHead + " vs chin=" + chinAlongHead + ")", eyeAlongHead < chinAlongHead - 6.0f);
+                assertTrue("chin swings compactly past neck front edge without jutting forward wedge (" + pF3565[0] + ")",
+                        pF3565[0] < -22.0f && pF3565[0] > -68.0f);
+                assertTrue("face_3565 achieves broad open near cheek 3/4 asymmetry (" + near3565 + " vs " + far3565 + ")",
+                        near3565 > far3565 * 1.45f);
+                // Verify parent-child hierarchy, dynamic draw-order, and MESH_VERTICES active deltas
+                assertEquals("eye_child_w linked to parentDeformer", "feat_parent_w", WarpDeformerManager.get("eye_child_w").parentDeformerId);
+                assertTrue("SLOT_DRAW_ORDER evaluated dynamically at -30", PuppetRigManager.getSlotDrawOrderOffset("limb") < -4.0f);
+                assertNotNull("MESH_VERTICES evaluated active vertex deltas", PuppetRigManager.getMeshVertexDeltas("limb"));
+            } finally {
+                WarpDeformerManager.clear();
+                SlotCompositingManager.clear();
                 ProjectSidecarStore.activateProject(null);
                 ProjectSidecarStore.clearAllManagers();
                 TestFixtures.deleteRecursively(ws.toFile());

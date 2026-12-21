@@ -311,6 +311,13 @@ public final class CrossEngineRuntimeExporter {
                     const ctx = canvas.getContext('2d');
                     const bind = (id, key) => document.getElementById(id).addEventListener('input', e => { params[key] = parseFloat(e.target.value); draw(); });
                     bind('px', 'ParamAngleX'); bind('py', 'ParamAngleY'); bind('pm', 'ParamMouthOpenY');
+                    // Allow external VTuber/LLM hosts (e.g. OBS browser source or iframe bridge) to drive parameters live
+                    window.addEventListener('message', ev => {
+                      if (ev.data && ev.data.type === 'rigflow.params' && ev.data.params) {
+                        Object.assign(params, ev.data.params);
+                        draw();
+                      }
+                    });
                     function draw() {
                       ctx.clearRect(0, 0, canvas.width, canvas.height);
                       const cx = 256, cy = 368;
