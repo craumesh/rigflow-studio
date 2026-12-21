@@ -13,6 +13,7 @@ import org.rigflow.editor.deform.SculptBrushEngine;
 import org.rigflow.editor.deform.WarpDeformer;
 import org.rigflow.editor.deform.WarpDeformerManager;
 import org.rigflow.editor.deform.WeightBrushAndSymmetryEngine;
+import org.rigflow.editor.export.encoder.HeadlessGifEncoder;
 import org.rigflow.editor.export.gltf.Gltf2DExporter;
 import org.rigflow.editor.export.inochi2d.Inochi2DExporter;
 import org.rigflow.editor.graph.modifiers.CurveModifier;
@@ -1224,7 +1225,7 @@ public final class AgentToolRegistry {
             int fixed = bool(a, "autoFix", false) ? RigValidator.fixAll(issues) : 0;
             return AgentToolResult.success("{\"issueCount\":" + issues.size() + ",\"fixed\":" + fixed + "}");
         });
-        add("export.asset", "export", "Export active skeleton/project to glb, gltf, inochi2d_inp, inochi2d_inx, rigflow_bundle, webp_vp8l, or tight_atlas_plan.",
+        add("export.asset", "export", "Export active skeleton/project to glb, gltf, inochi2d_inp, inochi2d_inx, rigflow_bundle, webp_vp8l, webp_anim, gif (animated GIF89a; animation or puppetTrack, optional viewBounds framing), or tight_atlas_plan.",
                 obj("{\"format\":{\"type\":\"string\"},\"outputPath\":{\"type\":\"string\"}}"), true, (s, a) -> {
             SkeletonModel sk = s.ensureActiveSkeleton(str(a, "skeleton", null));
             String fmt = str(a, "format", "glb").toLowerCase(Locale.ROOT);
@@ -1263,131 +1264,33 @@ public final class AgentToolRegistry {
                     bytes = webp.length;
                 }
                 case "webp_anim" -> {
-                    int w = Math.max(16, Math.min(1024, (int) num(a, "width", 256)));
-                    int h = Math.max(16, Math.min(1024, (int) num(a, "height", 256)));
-                    int frameCount = Math.max(2, Math.min(96, (int) num(a, "frameCount", 12)));
-                    int durationMs = Math.max(16, (int) num(a, "durationMs", 80));
-                    boolean drawBones = bool(a, "drawBones", false);
-                    String bgRaw = str(a, "backgroundMode", "TRANSPARENT_ALPHA").toUpperCase(Locale.ROOT);
-                    StagePostProcessConfig.OutputMode bgMode = StagePostProcessConfig.OutputMode.valueOf(bgRaw);
-                    String animName = str(a, "animation", "");
-                    String physAnimName = str(a, "physicsAnimation", "");
-                    JsonValue puppetTrack = a != null ? a.get("puppetTrack") : null;
-                    boolean usePuppetTrack = puppetTrack != null && puppetTrack.isArray() && puppetTrack.size >= 2;
-                    AnimationModel primaryAnim = usePuppetTrack ? null : resolveExportAnimation(sk, animName);
-                    AnimationModel physicsAnim = (!usePuppetTrack && !physAnimName.isBlank())
-                            ? resolveExportAnimation(sk, physAnimName) : null;
-                    float fps = (sk.project != null && sk.project.fps > 0.0f) ? sk.project.fps : 60.0f;
-
-                    // Snapshot bone, slot alpha, and puppet state so export is completely non-destructive
-                    int boneCount = sk.bones.size;
-                    int slotCount = sk.slots.size;
-                    float[] savedX = new float[boneCount], savedY = new float[boneCount];
-                    float[] savedRot = new float[boneCount], savedSx = new float[boneCount], savedSy = new float[boneCount];
-                    float[] savedSlotAlpha = new float[slotCount];
-                    for (int bi = 0; bi < boneCount; bi++) {
-                        BoneModel bm = sk.bones.get(bi);
-                        savedX[bi] = bm.animateX; savedY[bi] = bm.animateY;
-                        savedRot[bi] = bm.animateRotation; savedSx[bi] = bm.animateScaleX; savedSy[bi] = bm.animateScaleY;
-                    }
-                    for (int si = 0; si < slotCount; si++) {
-                        SlotModel sm = sk.slots.get(si);
-                        savedSlotAlpha[si] = (sm != null && sm.animateColor != null) ? sm.animateColor.a : 1.0f;
-                    }
-                    Map<String, Float> savedPuppet = PuppetRigManager.snapshotValues();
-
-                    // Collect live spring physics chains whose bones are not manually keyframed in primaryAnim
-                    List<LiveExportSpringChain> liveSprings = buildLiveExportSprings(sk, primaryAnim, physicsAnim != null);
-                    float dtSec = Math.max(0.004f, durationMs / 1000.0f);
-
-                    List<ModernMediaExportBridge.AnimationFrame> frames = new ArrayList<>(frameCount);
-                    try {
-                        boolean hasAnyAnim = usePuppetTrack || primaryAnim != null || physicsAnim != null;
-                        float totalSec = (frameCount * durationMs) / 1000.0f;
-
-                        // Warm up live spring chains for one full cycle so looped exports start smoothly in phase
-                        if (!liveSprings.isEmpty()) {
-                            for (int fi = 0; fi < frameCount; fi++) {
-                                float timeSec = (fi * durationMs) / 1000.0f;
-                                float phase = (float) (fi * Math.PI * 2.0 / frameCount);
-                                evaluateExportFramePose(sk, boneCount, usePuppetTrack, puppetTrack, primaryAnim, physicsAnim,
-                                        hasAnyAnim, timeSec, totalSec, phase, fps);
-                                stepLiveExportSprings(liveSprings, dtSec, timeSec);
-                            }
-                        }
-
-                        // Pass 1: Fast global attachment envelope pre-pass across ALL frames so the camera
-                        // (fixedCx, fixedCy, renderScale) is 100% LOCKED — zero vertical ground bounce!
-                        float envMinX = Float.POSITIVE_INFINITY, envMinY = Float.POSITIVE_INFINITY;
-                        float envMaxX = Float.NEGATIVE_INFINITY, envMaxY = Float.NEGATIVE_INFINITY;
-                        for (int fi = 0; fi < frameCount; fi++) {
-                            float timeSec = (fi * durationMs) / 1000.0f;
-                            float phase = (float) (fi * Math.PI * 2.0 / frameCount);
-                            evaluateExportFramePose(sk, boneCount, usePuppetTrack, puppetTrack, primaryAnim, physicsAnim,
-                                    hasAnyAnim, timeSec, totalSec, phase, fps);
-                            stepLiveExportSprings(liveSprings, dtSec, timeSec);
-                            float[] fb = HeadlessRigPreviewRenderer.computeWorldBounds(sk, drawBones);
-                            if (fb != null) {
-                                envMinX = Math.min(envMinX, fb[0]);
-                                envMinY = Math.min(envMinY, fb[1]);
-                                envMaxX = Math.max(envMaxX, fb[2]);
-                                envMaxY = Math.max(envMaxY, fb[3]);
-                            }
-                        }
-                        float renderScale;
-                        float fixedCx = w * 0.5f;
-                        float fixedCy = h * 0.72f;
-                        if (Float.isFinite(envMinX)) {
-                            float bw = Math.max(32.0f, envMaxX - envMinX);
-                            float bh = Math.max(32.0f, envMaxY - envMinY);
-                            renderScale = (a != null && a.has("scale"))
-                                    ? num(a, "scale", 1.0f)
-                                    : Math.min(1.0f, Math.min((w * 0.90f) / bw, (h * 0.90f) / bh));
-                            float midX = (envMinX + envMaxX) * 0.5f;
-                            float midY = (envMinY + envMaxY) * 0.5f;
-                            fixedCx = w * 0.5f - midX * renderScale;
-                            fixedCy = h * 0.5f + midY * renderScale;
-                        } else {
-                            renderScale = (a != null && a.has("scale")) ? num(a, "scale", 1.0f) : 0.5f;
-                        }
-                        float[] lockedCam = new float[] { fixedCx, fixedCy, renderScale };
-                        var base = new HeadlessRigPreviewRenderer.RenderOptions(
-                                w, h, bgMode == StagePostProcessConfig.OutputMode.TRANSPARENT_ALPHA,
-                                false, drawBones, false, renderScale);
-                        var rich = new HeadlessRigPreviewRenderer.RichRenderOptions(
-                                base, null, true, false, false, bgMode);
-
-                        // Pass 2: Render every frame using the single locked world camera
-                        for (int fi = 0; fi < frameCount; fi++) {
-                            float timeSec = (fi * durationMs) / 1000.0f;
-                            float phase = (float) (fi * Math.PI * 2.0 / frameCount);
-                            evaluateExportFramePose(sk, boneCount, usePuppetTrack, puppetTrack, primaryAnim, physicsAnim,
-                                    hasAnyAnim, timeSec, totalSec, phase, fps);
-                            stepLiveExportSprings(liveSprings, dtSec, timeSec);
-                            BufferedImage img = HeadlessRigPreviewRenderer.renderRichToImage(sk, rich, lockedCam);
-                            int[] argb = img.getRGB(0, 0, w, h, null, 0, w);
-                            frames.add(new ModernMediaExportBridge.AnimationFrame(argb, durationMs));
-                        }
-                    } finally {
-                        for (Map.Entry<String, Float> pe : savedPuppet.entrySet()) {
-                            PuppetRigManager.setParameterValue(pe.getKey(), pe.getValue());
-                        }
-                        if (usePuppetTrack) {
-                            PuppetRigManager.evaluateAndApply(sk);
-                        }
-                        for (int bi = 0; bi < boneCount; bi++) {
-                            BoneModel bm = sk.bones.get(bi);
-                            bm.animateX = savedX[bi]; bm.animateY = savedY[bi];
-                            bm.animateRotation = savedRot[bi]; bm.animateScaleX = savedSx[bi]; bm.animateScaleY = savedSy[bi];
-                        }
-                        for (int si = 0; si < slotCount; si++) {
-                            SlotModel sm = sk.slots.get(si);
-                            if (sm != null && sm.animateColor != null) sm.animateColor.a = savedSlotAlpha[si];
-                        }
-                    }
-                    byte[] animWebp = ModernMediaExportBridge.encodeAnimatedWebp(w, h, frames, 0, 0x00000000);
+                    AnimationExportSpec spec = parseAnimationExportSpec(a, 1024, 96);
+                    List<ModernMediaExportBridge.AnimationFrame> frames = new ArrayList<>(spec.frameCount());
+                    renderAnimationExportFrames(sk, a, spec,
+                            (argb, ms) -> frames.add(new ModernMediaExportBridge.AnimationFrame(argb, ms)));
+                    byte[] animWebp = ModernMediaExportBridge.encodeAnimatedWebp(
+                            spec.width(), spec.height(), frames, 0, 0x00000000);
                     Files.write(out, animWebp);
                     bytes = animWebp.length;
+                }
+                case "gif", "gif_anim" -> {
+                    // Frames stream straight into the file, so memory stays at one frame however long the GIF is.
+                    AnimationExportSpec spec = parseAnimationExportSpec(a, 1024, 600);
+                    var gifOptions = new HeadlessGifEncoder.Options(
+                            (int) num(a, "maxColors", 256), num(a, "dither", 0.5f), (int) num(a, "quantizeSpeed", 3),
+                            (int) num(a, "loopCount", 0), spec.transparent(), (int) num(a, "alphaThreshold", 128),
+                            (int) num(a, "temporalTolerance", 3));
+                    Path partial = out.resolveSibling(out.getFileName() + ".part");
+                    try (var fileOut = new java.io.BufferedOutputStream(Files.newOutputStream(partial), 1 << 16);
+                         var gifEnc = new HeadlessGifEncoder(fileOut, spec.width(), spec.height(), gifOptions)) {
+                        renderAnimationExportFrames(sk, a, spec, gifEnc::addFrame);
+                        gifEnc.finish();
+                    } catch (IOException | RuntimeException e) {
+                        Files.deleteIfExists(partial);
+                        throw e;
+                    }
+                    Files.move(partial, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    bytes = Files.size(out);
                 }
                 case "tight_atlas_plan" -> {
                     List<PolygonTightPacker.PackItem> items = new ArrayList<>();
@@ -2742,6 +2645,186 @@ public final class AgentToolRegistry {
             }
         }
         return delta;
+    }
+
+    /** Size, length and background of an animated export ({@code webp_anim}, {@code gif}), clamped to the format limits. */
+    private record AnimationExportSpec(int width, int height, int frameCount, int durationMs,
+                                       StagePostProcessConfig.OutputMode bgMode) {
+        boolean transparent() {
+            return bgMode == StagePostProcessConfig.OutputMode.TRANSPARENT_ALPHA;
+        }
+    }
+
+    /** Receives each rendered frame (ARGB, row-major) in order, so encoders can stream instead of buffering every frame. */
+    @FunctionalInterface
+    private interface ExportFrameSink {
+        void accept(int[] argb, int durationMs) throws IOException;
+    }
+
+    private static AnimationExportSpec parseAnimationExportSpec(JsonValue a, int maxSize, int maxFrames) {
+        int w = Math.max(16, Math.min(maxSize, (int) num(a, "width", 256)));
+        int h = Math.max(16, Math.min(maxSize, (int) num(a, "height", 256)));
+        int frameCount = Math.max(2, Math.min(maxFrames, (int) num(a, "frameCount", 12)));
+        int durationMs = Math.max(16, (int) num(a, "durationMs", 80));
+        String bgRaw = str(a, "backgroundMode", "TRANSPARENT_ALPHA").toUpperCase(Locale.ROOT);
+        return new AnimationExportSpec(w, h, frameCount, durationMs, StagePostProcessConfig.OutputMode.valueOf(bgRaw));
+    }
+
+    /**
+     * Renders an animation, a puppet parameter track, or the built-in idle sway into ARGB frames with one locked camera and
+     * hands each one to {@code sink}. Non-destructive: bone, slot alpha and puppet state are restored afterwards.
+     */
+    private static void renderAnimationExportFrames(SkeletonModel sk, JsonValue a, AnimationExportSpec spec,
+                                                    ExportFrameSink sink) throws IOException {
+        int w = spec.width();
+        int h = spec.height();
+        int frameCount = spec.frameCount();
+        int durationMs = spec.durationMs();
+        StagePostProcessConfig.OutputMode bgMode = spec.bgMode();
+        boolean drawBones = bool(a, "drawBones", false);
+        String animName = str(a, "animation", "");
+        String physAnimName = str(a, "physicsAnimation", "");
+        JsonValue puppetTrack = a != null ? a.get("puppetTrack") : null;
+        boolean usePuppetTrack = puppetTrack != null && puppetTrack.isArray() && puppetTrack.size >= 2;
+        AnimationModel primaryAnim = usePuppetTrack ? null : resolveExportAnimation(sk, animName);
+        AnimationModel physicsAnim = (!usePuppetTrack && !physAnimName.isBlank())
+                ? resolveExportAnimation(sk, physAnimName) : null;
+        float fps = (sk.project != null && sk.project.fps > 0.0f) ? sk.project.fps : 60.0f;
+
+        // Snapshot bone, slot alpha, and puppet state so export is completely non-destructive
+        int boneCount = sk.bones.size;
+        int slotCount = sk.slots.size;
+        float[] savedX = new float[boneCount], savedY = new float[boneCount];
+        float[] savedRot = new float[boneCount], savedSx = new float[boneCount], savedSy = new float[boneCount];
+        float[] savedSlotAlpha = new float[slotCount];
+        for (int bi = 0; bi < boneCount; bi++) {
+            BoneModel bm = sk.bones.get(bi);
+            savedX[bi] = bm.animateX; savedY[bi] = bm.animateY;
+            savedRot[bi] = bm.animateRotation; savedSx[bi] = bm.animateScaleX; savedSy[bi] = bm.animateScaleY;
+        }
+        for (int si = 0; si < slotCount; si++) {
+            SlotModel sm = sk.slots.get(si);
+            savedSlotAlpha[si] = (sm != null && sm.animateColor != null) ? sm.animateColor.a : 1.0f;
+        }
+        Map<String, Float> savedPuppet = PuppetRigManager.snapshotValues();
+
+        // Collect live spring physics chains whose bones are not manually keyframed in primaryAnim
+        List<LiveExportSpringChain> liveSprings = buildLiveExportSprings(sk, primaryAnim, physicsAnim != null);
+        float dtSec = Math.max(0.004f, durationMs / 1000.0f);
+
+        try {
+            boolean hasAnyAnim = usePuppetTrack || primaryAnim != null || physicsAnim != null;
+            float totalSec = (frameCount * durationMs) / 1000.0f;
+
+            // Warm up live spring chains for one full cycle so looped exports start smoothly in phase
+            if (!liveSprings.isEmpty()) {
+                for (int fi = 0; fi < frameCount; fi++) {
+                    float timeSec = (fi * durationMs) / 1000.0f;
+                    float phase = (float) (fi * Math.PI * 2.0 / frameCount);
+                    evaluateExportFramePose(sk, boneCount, usePuppetTrack, puppetTrack, primaryAnim, physicsAnim,
+                            hasAnyAnim, timeSec, totalSec, phase, fps);
+                    stepLiveExportSprings(liveSprings, dtSec, timeSec);
+                }
+            }
+
+            // Pass 1: Fast global attachment envelope pre-pass across ALL frames so the camera
+            // (fixedCx, fixedCy, renderScale) is 100% LOCKED — zero vertical ground bounce!
+            float envMinX = Float.POSITIVE_INFINITY, envMinY = Float.POSITIVE_INFINITY;
+            float envMaxX = Float.NEGATIVE_INFINITY, envMaxY = Float.NEGATIVE_INFINITY;
+            for (int fi = 0; fi < frameCount; fi++) {
+                float timeSec = (fi * durationMs) / 1000.0f;
+                float phase = (float) (fi * Math.PI * 2.0 / frameCount);
+                evaluateExportFramePose(sk, boneCount, usePuppetTrack, puppetTrack, primaryAnim, physicsAnim,
+                        hasAnyAnim, timeSec, totalSec, phase, fps);
+                stepLiveExportSprings(liveSprings, dtSec, timeSec);
+                float[] fb = HeadlessRigPreviewRenderer.computeWorldBounds(sk, drawBones);
+                if (fb != null) {
+                    envMinX = Math.min(envMinX, fb[0]);
+                    envMinY = Math.min(envMinY, fb[1]);
+                    envMaxX = Math.max(envMaxX, fb[2]);
+                    envMaxY = Math.max(envMaxY, fb[3]);
+                }
+            }
+            float renderScale;
+            float fixedCx = w * 0.5f;
+            float fixedCy = h * 0.72f;
+            if (Float.isFinite(envMinX)) {
+                float bw = Math.max(32.0f, envMaxX - envMinX);
+                float bh = Math.max(32.0f, envMaxY - envMinY);
+                renderScale = (a != null && a.has("scale"))
+                        ? num(a, "scale", 1.0f)
+                        : Math.min(1.0f, Math.min((w * 0.90f) / bw, (h * 0.90f) / bh));
+                float midX = (envMinX + envMaxX) * 0.5f;
+                float midY = (envMinY + envMaxY) * 0.5f;
+                fixedCx = w * 0.5f - midX * renderScale;
+                fixedCy = h * 0.5f + midY * renderScale;
+            } else {
+                renderScale = (a != null && a.has("scale")) ? num(a, "scale", 1.0f) : 0.5f;
+            }
+            // Optional fixed framing (e.g. a VTuber bust-up shot): world-space [minX, minY, maxX, maxY] fitted to the frame.
+            float[] view = readViewBounds(a);
+            if (view != null) {
+                float vw = view[2] - view[0];
+                float vh = view[3] - view[1];
+                renderScale = (a.has("scale")) ? num(a, "scale", 1.0f) : Math.min(w / vw, h / vh);
+                fixedCx = w * 0.5f - (view[0] + view[2]) * 0.5f * renderScale;
+                fixedCy = h * 0.5f + (view[1] + view[3]) * 0.5f * renderScale;
+            }
+            float[] lockedCam = new float[] { fixedCx, fixedCy, renderScale };
+            var base = new HeadlessRigPreviewRenderer.RenderOptions(
+                    w, h, bgMode == StagePostProcessConfig.OutputMode.TRANSPARENT_ALPHA,
+                    false, drawBones, false, renderScale);
+            var rich = new HeadlessRigPreviewRenderer.RichRenderOptions(
+                    base, null, true, false, false, bgMode);
+
+            // Pass 2: Render every frame using the single locked world camera
+            for (int fi = 0; fi < frameCount; fi++) {
+                float timeSec = (fi * durationMs) / 1000.0f;
+                float phase = (float) (fi * Math.PI * 2.0 / frameCount);
+                evaluateExportFramePose(sk, boneCount, usePuppetTrack, puppetTrack, primaryAnim, physicsAnim,
+                        hasAnyAnim, timeSec, totalSec, phase, fps);
+                stepLiveExportSprings(liveSprings, dtSec, timeSec);
+                BufferedImage img = HeadlessRigPreviewRenderer.renderRichToImage(sk, rich, lockedCam);
+                sink.accept(img.getRGB(0, 0, w, h, null, 0, w), durationMs);
+            }
+        } finally {
+            for (Map.Entry<String, Float> pe : savedPuppet.entrySet()) {
+                PuppetRigManager.setParameterValue(pe.getKey(), pe.getValue());
+            }
+            if (usePuppetTrack) {
+                PuppetRigManager.evaluateAndApply(sk);
+            }
+            for (int bi = 0; bi < boneCount; bi++) {
+                BoneModel bm = sk.bones.get(bi);
+                bm.animateX = savedX[bi]; bm.animateY = savedY[bi];
+                bm.animateRotation = savedRot[bi]; bm.animateScaleX = savedSx[bi]; bm.animateScaleY = savedSy[bi];
+            }
+            for (int si = 0; si < slotCount; si++) {
+                SlotModel sm = sk.slots.get(si);
+                if (sm != null && sm.animateColor != null) sm.animateColor.a = savedSlotAlpha[si];
+            }
+        }
+    }
+
+    /**
+     * Reads {@code viewBounds} ([minX, minY, maxX, maxY], world units) for animated exports. Swapped corners are put in
+     * order; returns null when absent. Throws when the array is malformed, not finite, or (near) zero in size.
+     */
+    private static float[] readViewBounds(JsonValue a) {
+        JsonValue vb = a != null ? a.get("viewBounds") : null;
+        if (vb == null) return null;
+        if (!vb.isArray() || vb.size != 4) {
+            throw new IllegalArgumentException("viewBounds must be [minX, minY, maxX, maxY]");
+        }
+        float x0 = vb.getFloat(0), y0 = vb.getFloat(1), x1 = vb.getFloat(2), y1 = vb.getFloat(3);
+        if (!Float.isFinite(x0) || !Float.isFinite(y0) || !Float.isFinite(x1) || !Float.isFinite(y1)) {
+            throw new IllegalArgumentException("viewBounds must be finite numbers");
+        }
+        float[] r = { Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1) };
+        if (r[2] - r[0] < 1.0f || r[3] - r[1] < 1.0f) {
+            throw new IllegalArgumentException("viewBounds must span at least 1 world unit on each axis");
+        }
+        return r;
     }
 
     private static void evaluateExportFramePose(

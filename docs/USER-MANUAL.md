@@ -124,6 +124,7 @@
 - **스켈레톤 데이터**: JSON, 바이너리(`.rfb`)
 - **이미지/영상**: PNG, JPEG, PSD, 이미지 시퀀스, GIF, APNG, AVI, MOV
 - **애니메이션 WebP**: RFC 9649 준수 VP8X/ANIM/ANMF/VP8L 다중 프레임 출력(`webp_anim`)
+- **애니메이션 GIF (헤드리스)**: MCP/CLI `export.asset`의 `gif` 형식. 애니메이션 또는 퍼펫 파라미터 트랙(`puppetTrack`)을 GIF89a로 내보내며, `viewBounds`로 바스트업 같은 고정 화면을 지정할 수 있습니다. 불투명 출력은 이전 프레임과 같은 픽셀을 재사용해 용량을 줄입니다.
 - **glTF 2.0 / GLB**: 범용 게임 엔진 및 뷰어 호환 메시·스켈레톤·애니메이션 출력
 - **Inochi2D (`.inp` / `.inx`)**: VTuber 생태계 호환 퍼펫 번들 출력
 

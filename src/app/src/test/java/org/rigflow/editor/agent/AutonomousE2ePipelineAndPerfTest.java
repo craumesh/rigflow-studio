@@ -616,6 +616,18 @@ public class AutonomousE2ePipelineAndPerfTest {
                         "{\"format\":\"webp_anim\",\"outputPath\":\"tracking.webp\",\"width\":128,\"height\":128,\"frameCount\":6,\"durationMs\":50,\"puppetTrack\":[{\"t\":0,\"params\":{\"ParamAngleX\":0,\"ParamAngleY\":0}},{\"t\":0.15,\"params\":{\"ParamAngleX\":-30,\"ParamAngleY\":20}},{\"t\":0.30,\"params\":{\"ParamAngleX\":0,\"ParamAngleY\":0}}]}");
                 var trackHdr = ModernMediaExportBridge.decodeAnimatedWebpHeader(Files.readAllBytes(ws.resolve("tracking.webp")));
                 assertEquals("puppetTrack 2.5D tracking webp 6 frames", 6, trackHdr.frameCount());
+                // Headless animated GIF from the same puppet track, framed by viewBounds (world units).
+                callToolOk(mcp, 15, "export.asset",
+                        "{\"format\":\"gif\",\"outputPath\":\"tracking.gif\",\"width\":96,\"height\":80,\"frameCount\":6,\"durationMs\":50,\"backgroundMode\":\"NORMAL\",\"viewBounds\":[200,240,-40,40],\"puppetTrack\":[{\"t\":0,\"params\":{\"ParamAngleX\":0}},{\"t\":0.15,\"params\":{\"ParamAngleX\":-30}},{\"t\":0.30,\"params\":{\"ParamAngleX\":0}}]}");
+                try (var gifIn = ImageIO.createImageInputStream(ws.resolve("tracking.gif").toFile())) {
+                    var gifReader = ImageIO.getImageReadersByFormatName("gif").next();
+                    gifReader.setInput(gifIn, false);
+                    assertEquals("puppetTrack gif 6 frames", 6, gifReader.getNumImages(true));
+                    assertEquals("gif width", 96, gifReader.getWidth(0));
+                    assertEquals("gif height", 80, gifReader.getHeight(0));
+                    gifReader.dispose();
+                }
+                assertFalse("no partial gif left behind", Files.exists(ws.resolve("tracking.gif.part")));
 
                 // 6) Exact affine region scaling on 90-deg rotated bone (blink = vertical squish, zero 8px mouth inflation!)
                 //    + upper-anchored unipolar ParamEyeLOpen (min=0, default=1, max=1) + live 2-bone IK evaluation!

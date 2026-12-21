@@ -134,7 +134,7 @@ java -XX:+UseCompactObjectHeaders -jar /path/to/rigflow-launcher.jar --mcp-http 
 | Tool | Read-only | Purpose |
 | --- | :---: | --- |
 | `rig.validate_and_autofix` | No | Validate active skeleton and optionally apply safe auto-fixes. |
-| `export.asset` | Yes | Export to `glb`, `gltf`, `inochi2d_inp`, `inochi2d_inx`, `rigflow_bundle`, `webp_vp8l`, `webp_anim` (multi-frame RFC 9649 animated WebP), or `tight_atlas_plan`. |
+| `export.asset` | Yes | Export to `glb`, `gltf`, `inochi2d_inp`, `inochi2d_inx`, `rigflow_bundle`, `webp_vp8l`, `webp_anim` (multi-frame RFC 9649 animated WebP), `gif` (animated GIF89a streamed to disk, up to 600 frames; `maxColors`, `dither`, `loopCount`, `alphaThreshold`, `temporalTolerance`; delays under 20 ms are written as 20 ms because browsers slow shorter GIF delays down), or `tight_atlas_plan`. Animated formats take an `animation` or a `puppetTrack` (`[{"t":sec,"params":{...}}]`) and an optional `viewBounds` (`[minX,minY,maxX,maxY]` in world units) that locks the camera to a fixed shot such as a VTuber bust-up. |
 | `workflow.run_recipe` | No | Execute a built-in workflow template (`psd_to_vtuber_inp`, `psd_to_game_glb`, `audio_to_lipsync_puppet`) or inline `recipeJson` with variable substitution. |
 | `plugin.list` | Yes | List loaded `RigFlowPlugin` extensions and priority-ordered `AiInferenceProvider` entries. |
 | `runtime.export_player` | Yes | Export standalone starter runtime player packages for `unity` (C#), `godot` (GDScript), `web` (TypeScript + HTML5 Canvas2D), or `all`. |
@@ -158,5 +158,6 @@ java -XX:+UseCompactObjectHeaders -jar /path/to/rigflow-launcher.jar --mcp-http 
 {"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"lipsync.import_or_analyze","arguments":{"wavPath":"voice.wav","playheadSec":0.3}}}
 {"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"render.preview_snapshot","arguments":{"outputPath":"preview.png","imagesDir":"layers","showWarpGrid":true}}}
 {"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"export.asset","arguments":{"format":"webp_anim","outputPath":"preview.webp","frameCount":6,"durationMs":80}}}
-{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"runtime.export_player","arguments":{"target":"all","outputDir":"runtimes"}}}
+{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"export.asset","arguments":{"format":"gif","outputPath":"bust.gif","width":560,"height":610,"frameCount":24,"durationMs":40,"viewBounds":[-372,1330,372,2140],"puppetTrack":[{"t":0,"params":{"ParamAngleX":0}},{"t":0.48,"params":{"ParamAngleX":30}},{"t":0.96,"params":{"ParamAngleX":0}}]}}}
+{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"runtime.export_player","arguments":{"target":"all","outputDir":"runtimes"}}}
 ```
