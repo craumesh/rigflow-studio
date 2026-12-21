@@ -802,51 +802,16 @@ public final class HeadlessRigPreviewRenderer {
         int segs = 12;
         int cols = segs + 1;
         int vertCount = cols * cols;
-        float[] restWorldXY = new float[vertCount * 2];
-        float[] worldXY = new float[vertCount * 2];
+        float[] localXY = new float[vertCount * 2];
         float[] uvs = new float[vertCount * 2];
-        float halfW = reg.width * (reg.scaleX == 0.0f ? 1.0f : reg.scaleX) * 0.5f;
-        float halfH = reg.height * (reg.scaleY == 0.0f ? 1.0f : reg.scaleY) * 0.5f;
-        double rad = Math.toRadians(reg.rotation);
-        float cos = (float) Math.cos(rad);
-        float sin = (float) Math.sin(rad);
         float imgW = Math.max(1.0f, sprite.getWidth() - 1.0f);
         float imgH = Math.max(1.0f, sprite.getHeight() - 1.0f);
-        for (int r = 0; r <= segs; r++) {
-            float v = r / (float) segs;
-            float ly0 = halfH - v * (halfH * 2.0f);
-            for (int c = 0; c <= segs; c++) {
-                float u = c / (float) segs;
-                float lx0 = -halfW + u * (halfW * 2.0f);
-                float lx = cos * lx0 - sin * ly0 + reg.x;
-                float ly = sin * lx0 + cos * ly0 + reg.y;
-                int idx = (r * cols + c) * 2;
-                if (hasAnchorBone) {
-                    // Preserves child-bone local motion (e.g. eye iris gaze, eyelid blink) inside anchor's rest space BEFORE 3D head warp!
-                    float curWx = currTf.localToWorldX(lx, ly);
-                    float curWy = currTf.localToWorldY(lx, ly);
-                    float[] inAnchorLocal = anchorCurrTf.worldToLocal(curWx, curWy);
-                    restWorldXY[idx] = anchorBindTf.localToWorldX(inAnchorLocal[0], inAnchorLocal[1]);
-                    restWorldXY[idx + 1] = anchorBindTf.localToWorldY(inAnchorLocal[0], inAnchorLocal[1]);
-                } else {
-                    restWorldXY[idx] = bindTf.localToWorldX(lx, ly);
-                    restWorldXY[idx + 1] = bindTf.localToWorldY(lx, ly);
-                }
-                uvs[idx] = u * imgW;
-                uvs[idx + 1] = v * imgH;
-            }
-        }
-        // Apply WarpDeformers (child -> parent hierarchy) in rest-pose world space BEFORE anchor/bone transform
-        for (WarpDeformer d : warps) {
-            d.deformVertices(restWorldXY, 0, vertCount, 2);
-        }
-        AutoRigTemplateEngine.BoneWorldTransform postBind = hasAnchorBone ? anchorBindTf : bindTf;
-        AutoRigTemplateEngine.BoneWorldTransform postCurr = hasAnchorBone ? anchorCurrTf : currTf;
+        regionGrid(reg, segs, localXY, uvs);
         for (int i = 0; i < vertCount; i++) {
-            float[] bl = postBind.worldToLocal(restWorldXY[i * 2], restWorldXY[i * 2 + 1]);
-            worldXY[i * 2] = postCurr.localToWorldX(bl[0], bl[1]);
-            worldXY[i * 2 + 1] = postCurr.localToWorldY(bl[0], bl[1]);
+            uvs[i * 2] *= imgW;
+            uvs[i * 2 + 1] *= imgH;
         }
+        float[] worldXY = deformBoneLocalPoints(localXY, bindTf, currTf, anchorBindTf, anchorCurrTf, hasAnchorBone, warps);
         for (int r = 0; r < segs; r++) {
             for (int c = 0; c < segs; c++) {
                 int i00 = (r * cols + c) * 2;
@@ -865,6 +830,107 @@ public final class HeadlessRigPreviewRenderer {
                         cx + worldXY[i01] * scale, cy - worldXY[i01 + 1] * scale);
             }
         }
+    }
+
+    /**
+     * Fills a (segs+1)x(segs+1) grid over a region attachment: {@code localXY} in the slot bone's local space (y up) and
+     * {@code uv01} normalized with (0,0) at the image's top-left. Row-major, top row first.
+     */
+    public static void regionGrid(RegionAttachmentModel reg, int segs, float[] localXY, float[] uv01) {
+        int cols = segs + 1;
+        float halfW = reg.width * (reg.scaleX == 0.0f ? 1.0f : reg.scaleX) * 0.5f;
+        float halfH = reg.height * (reg.scaleY == 0.0f ? 1.0f : reg.scaleY) * 0.5f;
+        double rad = Math.toRadians(reg.rotation);
+        float cos = (float) Math.cos(rad);
+        float sin = (float) Math.sin(rad);
+        for (int r = 0; r <= segs; r++) {
+            float v = r / (float) segs;
+            float ly0 = halfH - v * (halfH * 2.0f);
+            for (int c = 0; c <= segs; c++) {
+                float u = c / (float) segs;
+                float lx0 = -halfW + u * (halfW * 2.0f);
+                int idx = (r * cols + c) * 2;
+                localXY[idx] = cos * lx0 - sin * ly0 + reg.x;
+                localXY[idx + 1] = sin * lx0 + cos * ly0 + reg.y;
+                if (uv01 != null) {
+                    uv01[idx] = u;
+                    uv01[idx + 1] = v;
+                }
+            }
+        }
+    }
+
+    /**
+     * World positions of points given in {@code slot}'s bone-local space, deformed exactly as the renderer deforms a
+     * region attachment: child-bone motion inside the warp anchor's rest space, then the slot's warp chain (child to
+     * parent), then the anchor's (or bone's) current transform. Without matching warps this is the bone's current
+     * transform. Exporters use it to sample what the viewport shows.
+     */
+    public static float[] deformSlotLocalPoints(SkeletonModel skeleton, SlotModel slot, float[] localXY) {
+        BoneModel bone = slot.bone;
+        AutoRigTemplateEngine.BoneWorldTransform currTf = AutoRigTemplateEngine.computeWorldTransform(bone, true);
+        List<WarpDeformer> matching = skeleton != null
+                ? matchingWarpsForSlot(WarpDeformerManager.forSkeleton(skeleton.name), slot.name) : List.of();
+        if (matching.isEmpty()) {
+            float[] out = new float[localXY.length];
+            for (int i = 0; i + 1 < localXY.length; i += 2) {
+                out[i] = currTf.localToWorldX(localXY[i], localXY[i + 1]);
+                out[i + 1] = currTf.localToWorldY(localXY[i], localXY[i + 1]);
+            }
+            return out;
+        }
+        BoneModel anchorBone = resolveWarpAnchorBone(skeleton, matching);
+        AutoRigTemplateEngine.BoneWorldTransform bindTf = AutoRigTemplateEngine.computeWorldTransform(bone, false);
+        AutoRigTemplateEngine.BoneWorldTransform anchorBindTf = anchorBone != null
+                ? AutoRigTemplateEngine.computeWorldTransform(anchorBone, false) : bindTf;
+        AutoRigTemplateEngine.BoneWorldTransform anchorCurrTf = anchorBone != null
+                ? AutoRigTemplateEngine.computeWorldTransform(anchorBone, true) : currTf;
+        return deformBoneLocalPoints(localXY, bindTf, currTf, anchorBindTf, anchorCurrTf, anchorBone != null, matching);
+    }
+
+    /** True when at least one enabled warp deformer targets {@code slot}. */
+    public static boolean isSlotWarped(SkeletonModel skeleton, SlotModel slot) {
+        return skeleton != null && slot != null
+                && !matchingWarpsForSlot(WarpDeformerManager.forSkeleton(skeleton.name), slot.name).isEmpty();
+    }
+
+    private static float[] deformBoneLocalPoints(
+            float[] localXY,
+            AutoRigTemplateEngine.BoneWorldTransform bindTf,
+            AutoRigTemplateEngine.BoneWorldTransform currTf,
+            AutoRigTemplateEngine.BoneWorldTransform anchorBindTf,
+            AutoRigTemplateEngine.BoneWorldTransform anchorCurrTf,
+            boolean hasAnchorBone,
+            List<WarpDeformer> warps) {
+        int vertCount = localXY.length / 2;
+        float[] restWorldXY = new float[vertCount * 2];
+        for (int i = 0; i < vertCount; i++) {
+            float lx = localXY[i * 2], ly = localXY[i * 2 + 1];
+            if (hasAnchorBone) {
+                // Preserves child-bone local motion (e.g. eye iris gaze, eyelid blink) inside anchor's rest space BEFORE 3D head warp!
+                float curWx = currTf.localToWorldX(lx, ly);
+                float curWy = currTf.localToWorldY(lx, ly);
+                float[] inAnchorLocal = anchorCurrTf.worldToLocal(curWx, curWy);
+                restWorldXY[i * 2] = anchorBindTf.localToWorldX(inAnchorLocal[0], inAnchorLocal[1]);
+                restWorldXY[i * 2 + 1] = anchorBindTf.localToWorldY(inAnchorLocal[0], inAnchorLocal[1]);
+            } else {
+                restWorldXY[i * 2] = bindTf.localToWorldX(lx, ly);
+                restWorldXY[i * 2 + 1] = bindTf.localToWorldY(lx, ly);
+            }
+        }
+        // Apply WarpDeformers (child -> parent hierarchy) in rest-pose world space BEFORE anchor/bone transform
+        for (WarpDeformer d : warps) {
+            d.deformVertices(restWorldXY, 0, vertCount, 2);
+        }
+        AutoRigTemplateEngine.BoneWorldTransform postBind = hasAnchorBone ? anchorBindTf : bindTf;
+        AutoRigTemplateEngine.BoneWorldTransform postCurr = hasAnchorBone ? anchorCurrTf : currTf;
+        float[] worldXY = new float[vertCount * 2];
+        for (int i = 0; i < vertCount; i++) {
+            float[] bl = postBind.worldToLocal(restWorldXY[i * 2], restWorldXY[i * 2 + 1]);
+            worldXY[i * 2] = postCurr.localToWorldX(bl[0], bl[1]);
+            worldXY[i * 2 + 1] = postCurr.localToWorldY(bl[0], bl[1]);
+        }
+        return worldXY;
     }
 
     private static void compositeLayerWithProfile(
