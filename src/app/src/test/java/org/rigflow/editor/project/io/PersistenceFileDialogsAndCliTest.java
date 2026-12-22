@@ -18,6 +18,7 @@ import org.rigflow.test.Test;
 import org.rigflow.test.TestFixtures;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.rigflow.test.Assert.assertEquals;
@@ -131,6 +132,173 @@ public final class PersistenceFileDialogsAndCliTest {
                 TestFixtures.deleteRecursively(tmp.toFile());
             }
             return null;
+        });
+    }
+
+    private interface SidecarBody {
+        void run(FileHandle file, Path sidecar) throws Exception;
+    }
+
+    /** Runs the body headless with the path of a project file in a temporary folder, and empty managers before and after. */
+    private static void withProjectFile(SidecarBody body) throws Exception {
+        TestFixtures.headless(() -> {
+            Path tmp = Files.createTempDirectory("rigflow-sidecar-save");
+            try {
+                ProjectSidecarStore.activateProject(null);
+                ProjectSidecarStore.clearAllManagers();
+                FileHandle file = new FileHandle(tmp.resolve("same.rigflow").toFile());
+                body.run(file, ProjectSidecarStore.sidecarFileFor(file).file().toPath());
+            } finally {
+                ProjectSidecarStore.activateProject(null);
+                ProjectSidecarStore.clearAllManagers();
+                TestFixtures.deleteRecursively(tmp.toFile());
+            }
+            return null;
+        });
+    }
+
+    /** A new project that owns the managers. */
+    private static Project activeProject(String skeleton) {
+        Project project = new Project();
+        project.addSkeleton(skeleton);
+        ProjectSidecarStore.activateProject(project);
+        return project;
+    }
+
+    private static void addSidecarData() {
+        SpringPhysicsManager.addOrUpdate(SpringPhysicsConfig.fromPreset(
+                "hair", "Hair", "skel", List.of("root"), SpringPhysicsConfig.Preset.HAIR_SILKY));
+        PuppetRigManager.initializeStandardVtuberRig();
+        MotionStudioPanel.sequencer().addTrack(new NlaTrack("t1", "Base"));
+    }
+
+    /** How many physics configurations, parameters, and tracks are active. */
+    private static List<Integer> sidecarCounts() {
+        return List.of(SpringPhysicsManager.all().size(), PuppetRigManager.allParameters().size(), MotionStudioPanel.sequencer().tracks().size());
+    }
+
+    private static final List<Integer> NO_DATA = List.of(0, 0, 0);
+
+    private static void save(String what, Project project, FileHandle file) throws Exception {
+        assertTrue(what + ": project saved", new ProjectIO().saveProject(project, file, false));
+    }
+
+    private static Path backupOf(Path sidecar) {
+        return sidecar.resolveSibling(sidecar.getFileName() + ".bak");
+    }
+
+    private static void assertBytes(String what, byte[] expected, Path file) throws Exception {
+        assertTrue(what + ": " + file.getFileName() + " is there", Files.isRegularFile(file));
+        assertTrue(what + ": " + file.getFileName() + " has the same bytes", Arrays.equals(expected, Files.readAllBytes(file)));
+    }
+
+    /** Saving as the editor does leaves the old sidecar alone; setting it aside renames it. */
+    private static void assertSetAside(String what, Project project, FileHandle file, Path sidecar) throws Exception {
+        byte[] old = Files.readAllBytes(sidecar);
+        Files.writeString(backupOf(sidecar), "an earlier backup");
+        save(what, project, file);
+        assertBytes(what + ", saved", old, sidecar);
+
+        assertEquals(what + ": new name", backupOf(sidecar), ProjectSidecarStore.setStaleSidecarAside(project, file));
+        assertTrue(what + ": no sidecar", Files.notExists(sidecar));
+        assertBytes(what + ", set aside", old, backupOf(sidecar));
+        new ProjectIO().loadProject(file);
+        assertEquals(what + ": data after opening", NO_DATA, sidecarCounts());
+
+        assertTrue(what + ": nothing to rename without a file", ProjectSidecarStore.setStaleSidecarAside(project, file) == null);
+        assertBytes(what + ", called again", old, backupOf(sidecar));
+    }
+
+    private static void assertNotSetAside(String what, Project project, FileHandle file, Path sidecar) throws Exception {
+        byte[] old = Files.readAllBytes(sidecar);
+        assertTrue(what + ": nothing is renamed", ProjectSidecarStore.setStaleSidecarAside(project, file) == null);
+        assertBytes(what, old, sidecar);
+    }
+
+    @Test(timeout = 120000)
+    public void theSidecarOfAnotherProjectIsSetAsideOnlyWhenAsked() throws Exception {
+        withProjectFile((file, sidecar) -> {
+            Project a = activeProject("a");
+            addSidecarData();
+            List<Integer> counts = sidecarCounts();
+            assertTrue("there is data: " + counts, counts.stream().allMatch(n -> n > 0));
+            save("a", a, file);
+            assertTrue("a is active", ProjectSidecarStore.isSidecarOwnedBy(a));
+            assertNotSetAside("a with active data", a, file, sidecar);
+            assertTrue("no backup", Files.notExists(backupOf(sidecar)));
+
+            Project b = activeProject("b");
+            assertEquals("data of b", NO_DATA, sidecarCounts());
+            assertSetAside("b", b, file, sidecar);
+
+            assertFalse("the data of a is set aside", ProjectSidecarStore.isSidecarOwnedBy(a));
+            save("a again", a, file);
+            assertNotSetAside("a with data that is set aside", a, file, sidecar);
+            assertEquals("opened skeleton", "a", new ProjectIO().loadProject(file).skeletons.first().name);
+            assertEquals("data after opening a", counts, sidecarCounts());
+        });
+    }
+
+    @Test(timeout = 120000)
+    public void theSidecarOfAProjectWithoutItsDataIsSetAsideOnlyWhenAsked() throws Exception {
+        withProjectFile((file, sidecar) -> {
+            Project project = activeProject("a");
+            addSidecarData();
+            save("with data", project, file);
+            ProjectSidecarStore.clearAllManagers();
+            assertSetAside("without data", project, file, sidecar);
+        });
+    }
+
+    @Test(timeout = 120000)
+    public void savingNeverRemovesASidecarThatCannotBeRead() throws Exception {
+        withProjectFile((file, sidecar) -> {
+            Project project = activeProject("a");
+            addSidecarData();
+            save("whole", project, file);
+            byte[] whole = Files.readAllBytes(sidecar);
+            byte[] half = Arrays.copyOf(whole, whole.length / 2);
+            Files.write(sidecar, half);
+
+            Project opened = new ProjectIO().loadProject(file);
+            assertEquals("data of the broken sidecar", NO_DATA, sidecarCounts());
+            save("unchanged", opened, file);
+            assertBytes("unchanged", half, sidecar);
+
+            ProjectSidecarStore.claimFor(opened);
+            addSidecarData();
+            FileHandle other = new FileHandle(file.file().toPath().resolveSibling("other.rigflow").toFile());
+            save("new data under another name", opened, other);
+            assertTrue("sidecar under the other name", Files.isRegularFile(ProjectSidecarStore.sidecarFileFor(other).file().toPath()));
+            assertBytes("new data under another name", half, sidecar);
+
+            ProjectSidecarStore.clearAllManagers();
+            save("without data under the first name", opened, file);
+            assertBytes("without data under the first name", half, sidecar);
+        });
+    }
+
+    @Test(timeout = 120000)
+    public void aSidecarThatCannotBeWrittenIsReported() throws Exception {
+        withProjectFile((file, sidecar) -> {
+            Project project = activeProject("a");
+            Path inside = Files.createDirectories(sidecar).resolve("inside.txt");
+            Files.writeString(inside, "kept");
+            ProjectIO io = new ProjectIO();
+            assertTrue("project without data saved", io.saveProject(project, file, false));
+            assertTrue("there is no sidecar to write without data", io.sidecarSaved);
+
+            addSidecarData();
+            assertTrue("project saved", io.saveProject(project, file, false));
+            assertTrue("project file", Files.isRegularFile(file.file().toPath()));
+            assertFalse("sidecar saved", io.sidecarSaved);
+            assertEquals("file in the folder", "kept", Files.readString(inside));
+
+            Files.delete(inside);
+            Files.delete(sidecar);
+            assertTrue("project saved again", io.saveProject(project, file, false));
+            assertTrue("sidecar saved again", io.sidecarSaved);
+            assertTrue("there is a sidecar", Files.isRegularFile(sidecar));
         });
     }
 

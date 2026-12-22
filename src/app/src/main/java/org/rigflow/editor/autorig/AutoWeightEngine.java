@@ -2,6 +2,7 @@ package org.rigflow.editor.autorig;
 
 import org.rigflow.editor.mesh.WeightedVertexData;
 import org.rigflow.editor.model.BoneModel;
+import org.rigflow.editor.model.BoneWorldMatrix;
 import org.rigflow.editor.model.MeshAttachmentModel;
 import org.rigflow.editor.model.MeshWeights;
 import java.util.ArrayList;
@@ -22,12 +23,20 @@ public final class AutoWeightEngine {
         if (mesh == null || bones == null || bones.isEmpty() || mesh.vertices == null || mesh.vertices.size < 2) {
             return 0;
         }
+        // A linked mesh has no weights of its own: it shares those of its parent.
+        if (mesh.isLinkedMesh()) mesh = mesh.parentMesh;
         float power = Math.max(0.5f, Math.min(8.0f, Float.isFinite(falloffPower) ? falloffPower : 2.5f));
         int maxInfluences = Math.max(1, Math.min(4, maxBonesPerVertex));
+
+        // The mesh keeps where each vertex is relative to each of its bones, next to the weights.
+        BoneWorldMatrix pose = new BoneWorldMatrix(BoneWorldMatrix.Pose.SETUP);
+        float[] world = mesh.slot == null ? mesh.vertices.toArray() : pose.meshVertices(mesh.slot, mesh);
 
         List<BoneSegment> segments = new ArrayList<>(bones.size());
         for (BoneModel b : bones) {
             if (b == null) continue;
+            float[] m = pose.of(b);
+            if (m[0] * m[3] - m[1] * m[2] == 0.0f) continue; // scaled to nothing: no place is relative to it
             float[] origin = worldOrigin(b);
             float rad = (float) Math.toRadians(worldRotation(b));
             float len = Math.max(1.0f, b.length);
@@ -75,12 +84,24 @@ public final class AutoWeightEngine {
             WeightedVertexData wd = new WeightedVertexData();
             for (int b = 0; b < boneCount; b++) {
                 wd.floatItems.add(out[b]);
+                float[] m = pose.of(segments.get(b).bone());
+                float det = m[0] * m[3] - m[1] * m[2];
+                float dx = world[v * 2] - m[4];
+                float dy = world[v * 2 + 1] - m[5];
+                wd.boneLocalPositions.add((dx * m[3] - dy * m[1]) / det, (dy * m[0] - dx * m[2]) / det);
             }
             mw.weights.add(wd);
         }
 
+        mesh.meshWeights = mw;
         mesh.weights = mw;
         mesh.weighted = true;
+        for (MeshAttachmentModel linked : mesh.linkedMeshes) {
+            linked.meshWeights = new MeshWeights(linked);
+            linked.weights = linked.meshWeights;
+            linked.meshWeights.shareWeightsWith(mw);
+            linked.weighted = true;
+        }
         return vertCount;
     }
 

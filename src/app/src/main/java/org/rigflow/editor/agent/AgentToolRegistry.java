@@ -23,6 +23,7 @@ import org.rigflow.editor.live.AnimationStateMachine;
 import org.rigflow.editor.live.LiveStudioPanel;
 import org.rigflow.editor.live.StageCameraRig;
 import org.rigflow.editor.live.StagePostProcessConfig;
+import org.rigflow.editor.mesh.NewAttachment;
 import org.rigflow.editor.model.AnimationModel;
 import org.rigflow.editor.model.AttachmentModel;
 import org.rigflow.editor.model.BoneModel;
@@ -68,6 +69,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -170,18 +172,39 @@ public final class AgentToolRegistry {
             loaded.skeletons.forEach(SkeletonModel::setToSetupPose);
             return AgentToolResult.success("{\"kind\":\"rigflow\",\"skeletons\":" + loaded.skeletons.size + "}");
         });
-        add("project.save", "project", "Save active project as .rigflow-proj bundle (or .rigflow with companion sidecar).",
+        add("project.save", "project", "Save active project to path: a .rigflow file with its sidecar, or a .rigflow-proj bundle for any other name (a bundle does not keep pictures and meshes). Without path it is project.rigflow.",
                 obj("{\"path\":{\"type\":\"string\"},\"format\":{\"type\":\"string\"}}"), false, (s, a) -> {
-            Path out = s.resolveSafePath(str(a, "path", "project.rigflow-proj"));
-            String fmt = str(a, "format", "bundle").toLowerCase(Locale.ROOT);
+            String path = str(a, "path", null);
+            String fmt = str(a, "format", path == null ? "rigflow" : "bundle").toLowerCase(Locale.ROOT);
+            if (path == null) path = "rigflow".equals(fmt) ? "project.rigflow" : "project" + SplitProjectBundleIO.BUNDLE_EXTENSION;
+            Path out = s.resolveSafePath(path);
             if ("rigflow".equals(fmt) || out.toString().endsWith(".rigflow")) {
                 ProjectIO io = new ProjectIO();
-                io.saveProject(s.ensureProject(), new FileHandle(out.toFile()), false);
-                return AgentToolResult.success("{\"saved\":\"" + esc(out.toString()) + "\"}", List.of(), List.of(out.toString()));
+                FileHandle file = new FileHandle(out.toFile());
+                if (!io.saveProject(s.ensureProject(), file, false)) {
+                    return AgentToolResult.failure("Unable to write " + out);
+                }
+                if (!io.sidecarSaved) {
+                    return AgentToolResult.failure("Wrote " + out + " but not " + out.getFileName() + ProjectSidecarStore.SIDECAR_SUFFIX
+                            + ": the warp deformers, parameters, physics, and other sidecar data are not saved");
+                }
+                Path aside;
+                try {
+                    aside = ProjectSidecarStore.setStaleSidecarAside(s.ensureProject(), file);
+                } catch (IOException e) {
+                    return AgentToolResult.failure("Wrote " + out + ", but the sidecar file that was there could not be renamed and would be loaded with it: " + e);
+                }
+                return AgentToolResult.success("{\"saved\":\"" + esc(out.toString()) + "\"}",
+                        aside == null ? List.of() : List.of("This project has no warp deformers, parameters, or other sidecar data. The sidecar file that was there is now " + aside.getFileName() + "."),
+                        List.of(out.toString()));
             }
             var sum = SplitProjectBundleIO.saveBundle(s.ensureProject(), out, false);
+            int left = 0;
+            for (SkeletonModel sk : s.ensureProject().skeletons) left += sk.attachments.size;
             return AgentToolResult.success("{\"saved\":\"" + esc(out.toString()) + "\",\"files\":" + sum.fileCount() + "}",
-                    List.of(), List.of(out.toString()));
+                    left == 0 ? List.of() : List.of("A .rigflow-proj bundle does not keep pictures and meshes: " + left
+                            + " attachments are not in it. Save to a path that ends in .rigflow to keep them."),
+                    List.of(out.toString()));
         });
         add("project.inspect", "project", "Inspect active project state, skeletons, bones, slots, animations, and sidecars.",
                 obj("{}"), true, (s, a) -> AgentToolResult.success(s.inspectStateJson()));
@@ -240,17 +263,35 @@ public final class AgentToolRegistry {
                 obj("{\"slot\":{\"type\":\"string\"},\"bone\":{\"type\":\"string\"},\"imagePath\":{\"type\":\"string\"},\"width\":{\"type\":\"number\"},\"height\":{\"type\":\"number\"}}"),
                 false, (s, a) -> {
             SkeletonModel sk = s.ensureActiveSkeleton(str(a, "skeleton", null));
-            String boneName = str(a, "bone", "root");
-            BoneModel bone = findOrCreateBone(sk, boneName);
             String slotName = str(a, "slot", "image_slot");
-            SlotModel slot = findOrCreateSlot(sk, slotName, bone);
-            RegionAttachmentModel reg = new RegionAttachmentModel();
+            List<String> warnings = new ArrayList<>();
+            String image = str(a, "imagePath", "");
+            String imagePath = image.isBlank() ? slotName : pathInImagesFolder(s, sk, image, warnings);
+            SlotModel slot = findSlot(sk, slotName);
+            String boneName = str(a, "bone", slot == null ? "root" : slot.bone.name);
+            BoneModel bone = findOrCreateBone(sk, boneName);
+            if (slot == null) {
+                slot = findOrCreateSlot(sk, slotName, bone);
+            } else if (slot.bone != bone) {
+                // The art that the slot has stays where it is in the setup pose. changeBone reads the runtime bones,
+                // which follow the animated pose in Animate mode.
+                boolean animateMode = EditorGlobals.editor.animateMode;
+                EditorGlobals.editor.animateMode = false;
+                try {
+                    sk.updateWorldTransform();
+                    slot.changeBone(bone);
+                } finally {
+                    EditorGlobals.editor.animateMode = animateMode;
+                }
+            }
+            RegionAttachmentModel reg = NewAttachment.placeFor(slot);
             reg.name = slotName;
-            reg.imagePath = str(a, "imagePath", "");
             reg.width = num(a, "width", 128.0f);
             reg.height = num(a, "height", 128.0f);
-            slot.activeAttachment = reg;
-            return AgentToolResult.success("{\"slot\":\"" + esc(slot.name) + "\",\"bone\":\"" + esc(bone.name) + "\"}");
+            NewAttachment.addTo(slot, reg);
+            reg.setImagePath(imagePath);
+            return AgentToolResult.success("{\"slot\":\"" + esc(slot.name) + "\",\"bone\":\"" + esc(bone.name)
+                    + "\",\"attachment\":\"" + esc(reg.name) + "\"}", warnings, List.of());
         });
         add("assets.relink_missing", "import", "Scan a directory and automatically relink moved or renamed image attachments.",
                 obj("{\"imagesDir\":{\"type\":\"string\"}}"), false, (s, a) -> {
@@ -264,7 +305,6 @@ public final class AgentToolRegistry {
                 false, (s, a) -> {
             SkeletonModel sk = s.ensureActiveSkeleton(str(a, "skeleton", null));
             String slotName = str(a, "slot", sk.slots.notEmpty() ? sk.slots.first().name : "mesh_slot");
-            SlotModel slot = findOrCreateSlot(sk, slotName, sk.bones.first());
             String rawImg = str(a, "imagePath", "");
             BufferedImage img;
             if (!rawImg.isBlank()) {
@@ -275,13 +315,21 @@ public final class AgentToolRegistry {
             }
             SmartMeshRemesher.MeshGeometry geom = SmartMeshRemesher.generateFromImage(
                     img, (int) num(a, "alphaThreshold", 128), 1.5f, (int) num(a, "interiorStep", 8));
+            if (geom.triangles().length == 0 || isFlat(geom.verticesXY())) {
+                return AgentToolResult.failure("No mesh: the opaque part of the picture is less than two pixels wide or high");
+            }
+            SlotModel slot = findSlot(sk, slotName);
+            if (slot == null) slot = findOrCreateSlot(sk, slotName, sk.bones.first());
             MeshAttachmentModel mesh = new MeshAttachmentModel();
             mesh.name = slotName + "_mesh";
-            mesh.imagePath = rawImg;
+            List<String> warnings = new ArrayList<>();
+            mesh.imagePath = rawImg.isBlank() ? "" : pathInImagesFolder(s, sk, rawImg, warnings);
             geom.applyTo(mesh, img.getWidth(), img.getHeight());
-            slot.activeAttachment = mesh;
-            return AgentToolResult.success("{\"slot\":\"" + esc(slot.name) + "\",\"vertices\":" + (geom.verticesXY().length / 2)
-                    + ",\"triangles\":" + (geom.triangles().length / 3) + "}");
+            NewAttachment.moveTo(NewAttachment.placeFor(slot), mesh, img.getWidth(), img.getHeight());
+            NewAttachment.addTo(slot, mesh);
+            return AgentToolResult.success("{\"slot\":\"" + esc(slot.name) + "\",\"attachment\":\"" + esc(mesh.name)
+                    + "\",\"vertices\":" + (geom.verticesXY().length / 2)
+                    + ",\"triangles\":" + (geom.triangles().length / 3) + "}", warnings, List.of());
         });
 
         // --- 3. Rigging, Constraints, Weights & Deformers (10) ---
@@ -1076,6 +1124,44 @@ public final class AgentToolRegistry {
         b.parent = sk.bones.notEmpty() ? sk.bones.first() : null;
         sk.bones.add(b);
         return b;
+    }
+
+    /** Whether all {@code x, y} pairs are on one horizontal or vertical line. */
+    private static boolean isFlat(float[] xy) {
+        boolean sameX = true;
+        boolean sameY = true;
+        for (int i = 2; i + 1 < xy.length; i += 2) {
+            sameX &= xy[i] == xy[0];
+            sameY &= xy[i + 1] == xy[1];
+        }
+        return sameX || sameY;
+    }
+
+    /**
+     * The path an attachment keeps for a picture of the workspace. The editor looks for it from the images folder of
+     * the skeleton; a skeleton without one gets the folder of the picture. A picture that is not in the images folder
+     * keeps its path and adds a warning, because the editor will not find it.
+     */
+    private static String pathInImagesFolder(AgentSession s, SkeletonModel sk, String raw, List<String> warnings) {
+        Path file;
+        try {
+            file = s.workspaceRoot().resolve(raw).normalize();
+        } catch (InvalidPathException e) {
+            warnings.add("'" + raw + "' is not a file path, so the editor will show the picture as missing.");
+            return raw;
+        }
+        if ((sk.imagesPath == null || sk.imagesPath.isBlank()) && file.startsWith(s.workspaceRoot()) && Files.isRegularFile(file)) {
+            sk.imagesPath = file.getParent().toString();
+        }
+        // After saving, the folder is relative to the project file.
+        Path base = sk.project == null || sk.project.filePath == null ? s.workspaceRoot() : Path.of(sk.project.filePath).getParent();
+        Path images = base.resolve(sk.imagesPath == null ? "" : sk.imagesPath).normalize();
+        if (file.startsWith(images)) return images.relativize(file).toString().replace('\\', '/');
+        Path inFolder = images.resolve(raw).normalize();
+        if (!inFolder.startsWith(images) || !Files.isRegularFile(inFolder) && !Files.isRegularFile(images.resolve(raw + ".png"))) {
+            warnings.add("The editor looks for pictures in " + images + " and will show '" + raw + "' as missing. Put the file there.");
+        }
+        return raw;
     }
 
     private static SlotModel findSlot(SkeletonModel sk, String name) {

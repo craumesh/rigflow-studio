@@ -79,7 +79,7 @@ java -XX:+UseCompactObjectHeaders -jar /path/to/rigflow-launcher.jar --mcp-http 
 | --- | :---: | --- |
 | `project.create` | No | Create a new empty RigFlow Studio project and default skeleton. |
 | `project.open` | No | Open a `.rigflow` project file or `.rigflow-proj` split JSON bundle. |
-| `project.save` | Yes | Save the active project as `.rigflow-proj` bundle (or `.rigflow` with companion sidecar). |
+| `project.save` | Yes | Save the active project. A `path` that ends in `.rigflow`, or `format` `rigflow`, makes a project file with its sidecar; any other name makes a `.rigflow-proj` bundle. Without `path` the file is `project.rigflow` in the workspace (`project.rigflow-proj` with `format` `bundle`), and an earlier one is replaced. When the project has no warps, parameters, or other sidecar data, a sidecar file that is there is renamed to `.sidecar.json.bak`, replacing an earlier one. A bundle does not keep attachments (pictures and meshes); `warnings` says how many are left out. |
 | `project.inspect` | Yes | Inspect active project state, skeletons, bones, slots, animations, and sidecars. |
 | `project.undo` | No | Undo the last sidecar/session mutation. |
 | `project.redo` | No | Redo a previously undone sidecar/session mutation. |
@@ -90,13 +90,13 @@ java -XX:+UseCompactObjectHeaders -jar /path/to/rigflow-launcher.jar --mcp-http 
 | --- | :---: | --- |
 | `import.psd_or_kra` | No | Import layered PSD or Krita KRA artwork into PNG assets, grouped bones, slots, and clipping masks. |
 | `import.svg` | No | Parse an SVG vector file into triangulated mesh attachments. |
-| `import.image_attachment` | No | Attach a PNG/image path as a region attachment on a slot. |
+| `import.image_attachment` | No | Attach a PNG/image path as a region attachment on a slot. What the slot has stays, and the new picture goes in its place; a second attachment with the same name gets a number (`attachment` in the result). `imagePath` is relative to the workspace or to the images folder of the skeleton. The editor finds only pictures in the images folder; `warnings` names one that is not there. |
 | `assets.relink_missing` | No | Scan a directory and automatically relink moved or renamed image attachments. |
 
 ### Mesh, Auto-Rig, Weights, Deformers & Physics (13)
 | Tool | Read-only | Purpose |
 | --- | :---: | --- |
-| `mesh.generate_smart_mesh` | No | Convert a PNG/slot image into a Delaunay-triangulated smart mesh using alpha boundary tracing. |
+| `mesh.generate_smart_mesh` | No | Convert a PNG/slot image into a Delaunay-triangulated smart mesh using alpha boundary tracing. The mesh is added to the slot like the picture of `import.image_attachment` and gets the size of the picture it replaces. |
 | `rig.apply_template` | No | Apply a parametric rig template (`HUMANOID_GAME_2D`, `VTUBER_BUST_25D`, `VTUBER_FULL_BODY`, `CHIBI_SPRITE`, `QUADRUPED`) with KO/EN slot auto-binding. Slots attach to bones with the art kept in place; `VTUBER_BUST_25D` fits its bones to the face art when there is any, instead of using `height`. |
 | `bone.upsert` | No | Create or update a bone transform and parent link. |
 | `bone.delete` | No | Delete a named non-root bone from the active skeleton. |

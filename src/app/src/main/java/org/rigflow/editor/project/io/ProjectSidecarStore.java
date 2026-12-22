@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
@@ -189,6 +190,22 @@ public final class ProjectSidecarStore {
         }
         writeSidecar(projectFile, setAside);
         return true;
+    }
+
+    /**
+     * Renames <project>.sidecar.json to <project>.sidecar.json.bak, replacing an earlier one, when {@code project},
+     * which was just saved next to it, has no sidecar data: the file is from an earlier save under this name, and would
+     * be loaded with the project. Does nothing when there is no such file.
+     *
+     * @return the new name, or null when nothing was renamed
+     */
+    public static synchronized Path setStaleSidecarAside(Project project, FileHandle projectFile) throws IOException {
+        Path sidecar = sidecarFileFor(projectFile).file().toPath();
+        boolean hasData = isSidecarOwnedBy(project) ? hasActiveSidecarData() : PROJECT_SNAPSHOTS.containsKey(project);
+        if (hasData || !Files.exists(sidecar)) {
+            return null;
+        }
+        return Files.move(sidecar, sidecar.resolveSibling(sidecar.getFileName() + ".bak"), StandardCopyOption.REPLACE_EXISTING);
     }
 
     /** Loads <project>.sidecar.json if present alongside the project file and binds ownership to {@code project}. */
