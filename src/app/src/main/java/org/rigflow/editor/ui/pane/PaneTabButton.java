@@ -241,8 +241,9 @@ public final class PaneTabButton extends ImageTextButton {
         return this.tabName;
     }
 
+    /** The skin has an icon for every built-in view. Dynamic views, such as the studios and those of plugins, share one. */
     public static String getIconName(String name) {
-        return "icon-tab" + name.replace(" ", "");
+        return "icon-tab" + (ViewRegistry.findDynamicView(name) != null ? "Overview" : name.replace(" ", ""));
     }
 }
 

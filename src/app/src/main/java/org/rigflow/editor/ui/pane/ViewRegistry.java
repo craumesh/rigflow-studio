@@ -25,6 +25,7 @@ public final class ViewRegistry {
 
     private static final Map<String, WorkspaceViewDescriptor> DYNAMIC_VIEWS_BY_ID = new ConcurrentHashMap<>();
     private static final CopyOnWriteArrayList<WorkspaceViewDescriptor> ORDERED_DYNAMIC_VIEWS = new CopyOnWriteArrayList<>();
+    private static final Map<String, Actor> DYNAMIC_ACTORS = new ConcurrentHashMap<>();
 
     static {
         for (EditorView view : EditorView.values()) {
@@ -128,12 +129,36 @@ public final class ViewRegistry {
         }
         String key = id.trim().toLowerCase(Locale.ROOT);
         DYNAMIC_VIEWS_BY_ID.remove(key);
+        DYNAMIC_ACTORS.remove(key);
         return ORDERED_DYNAMIC_VIEWS.removeIf(v -> v.id().equalsIgnoreCase(id.trim()));
     }
 
     public static void clearDynamicViews() {
         DYNAMIC_VIEWS_BY_ID.clear();
+        DYNAMIC_ACTORS.clear();
         ORDERED_DYNAMIC_VIEWS.clear();
+    }
+
+    /**
+     * The panel of a dynamic view. Like the built-in views there is one, which keeps its state while it is closed
+     * and moves between the layouts of the two modes.
+     */
+    public static Actor dynamicActor(WorkspaceViewDescriptor descriptor) {
+        Actor actor = DYNAMIC_ACTORS.get(descriptor.normalizedKey());
+        if (actor == null) {
+            actor = descriptor.actorFactory().get();
+            if (actor != null) DYNAMIC_ACTORS.put(descriptor.normalizedKey(), actor);
+        }
+        return actor;
+    }
+
+    public static boolean exists(String name) {
+        return name != null && (BY_NAME.containsKey(name.toLowerCase(Locale.ROOT)) || findDynamicView(name) != null);
+    }
+
+    /** The built-in view of that name, or null for a dynamic view. */
+    public static EditorView findBuiltIn(String name) {
+        return findDynamicView(name) != null ? null : findByName(name);
     }
 
     public static WorkspaceViewDescriptor findDynamicView(String idOrName) {

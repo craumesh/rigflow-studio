@@ -10,8 +10,11 @@ import org.rigflow.editor.model.SelectableModel;
 import org.rigflow.editor.model.SkeletonModel;
 import org.rigflow.editor.model.SkinModel;
 import org.rigflow.editor.model.SlotModel;
+import org.rigflow.editor.puppet.RigNameLink;
 import org.rigflow.editor.undo.UndoManager;
 import org.rigflow.editor.utils.UnstableOrderedSet;
+import java.util.IdentityHashMap;
+import java.util.Map;
 
 public final class RenameItemsDialog extends NameInputDialog {
     private final Array<? extends EditorModelBase> items;
@@ -46,15 +49,18 @@ public final class RenameItemsDialog extends NameInputDialog {
     protected void applyName(String name) {
         try {
             UnstableOrderedSet<SkeletonModel> affectedSkeletons = new UnstableOrderedSet<>();
+            Map<SelectableModel, String> oldNames = new IdentityHashMap<>();
             for (Object item : this.items) {
                 SelectableModel selectableModel = (SelectableModel)item;
                 SlotModel slotModel = item instanceof AttachmentModel ? ((AttachmentModel)item).slot : null;
                 Array<SelectableModel> siblings = new Array<>(selectableModel.getNameSiblings());
                 siblings.removeValue(selectableModel, true);
                 UndoManager.record(selectableModel);
+                oldNames.put(selectableModel, selectableModel.getItemName());
                 selectableModel.setItemName(EditorGlobals.uniqueName(name, siblings, slotModel), true);
                 affectedSkeletons.add(selectableModel.getActiveSkeleton());
             }
+            RigNameLink.follow(oldNames);
             for (SkeletonModel skeleton : affectedSkeletons) {
                 EditorGlobals.tree.rebuildSkeletonTree(skeleton);
             }

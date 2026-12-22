@@ -4,6 +4,7 @@ import org.rigflow.editor.mesh.WeightedVertexData;
 import org.rigflow.editor.model.AnimationModel;
 import org.rigflow.editor.model.AttachmentModel;
 import org.rigflow.editor.model.BoneModel;
+import org.rigflow.editor.model.BoneWorldMatrix;
 import org.rigflow.editor.model.MeshAttachmentModel;
 import org.rigflow.editor.model.RegionAttachmentModel;
 import org.rigflow.editor.model.SkeletonModel;
@@ -35,6 +36,9 @@ import java.util.Map;
  * region/mesh primitives with top-4 normalized JOINTS_0/WEIGHTS_0, embedded PNG textures
  * with KHR_materials_unlit alpha-blended double-sided materials, morph targets from
  * DeformTimeline keyframes, and bone transform animation channels.
+ *
+ * <p>Vertex positions are the setup pose in skin space. Each inverse bind matrix undoes its joint's node
+ * transform, so the skinned mesh looks like the setup pose until an animation moves the joints.
  */
 public final class Gltf2DExporter {
     public static final int GLB_MAGIC = 0x46546C67; // "glTF"
@@ -261,22 +265,14 @@ public final class Gltf2DExporter {
         float[] ibmData = new float[Math.max(1, bones.size()) * 16];
         for (int i = 0; i < Math.max(1, bones.size()); i++) {
             int base = i * 16;
-            float wx = 0.0f;
-            float wy = 0.0f;
-            if (i < bones.size()) {
-                BoneModel cur = bones.get(i);
-                int guard = 0;
-                while (cur != null && guard++ < 256) {
-                    wx += cur.setupX * scale;
-                    wy += cur.setupY * scale;
-                    cur = cur.parent;
-                }
-            }
-            ibmData[base] = 1.0f;
-            ibmData[base + 5] = 1.0f;
+            double[] inv = invert(nodeWorldMatrix(i < bones.size() ? bones.get(i) : null, scale));
+            ibmData[base] = (float) inv[0];
+            ibmData[base + 1] = (float) inv[2];
+            ibmData[base + 4] = (float) inv[1];
+            ibmData[base + 5] = (float) inv[3];
             ibmData[base + 10] = 1.0f;
-            ibmData[base + 12] = -wx;
-            ibmData[base + 13] = -wy;
+            ibmData[base + 12] = (float) inv[4];
+            ibmData[base + 13] = (float) inv[5];
             ibmData[base + 15] = 1.0f;
         }
         int ibmAccessor = bin.addMat4Floats(ibmData);
@@ -300,6 +296,7 @@ public final class Gltf2DExporter {
             }
         }
 
+        BoneWorldMatrix world = new BoneWorldMatrix(BoneWorldMatrix.Pose.SETUP);
         List<PrimitiveSpec> primitives = new ArrayList<>();
         List<SlotModel> slots = new ArrayList<>();
         if (skeleton != null) {
@@ -349,15 +346,12 @@ public final class Gltf2DExporter {
             }
 
             if (att instanceof RegionAttachmentModel reg) {
-                float hw = Math.max(1.0f, reg.width) * 0.5f * reg.scaleX * scale;
-                float hh = Math.max(1.0f, reg.height) * 0.5f * reg.scaleY * scale;
-                float cx = reg.x * scale;
-                float cy = reg.y * scale;
+                float[] c = world.regionCorners(slot, reg);
                 float[] pos = {
-                    cx - hw, cy - hh, z,
-                    cx + hw, cy - hh, z,
-                    cx + hw, cy + hh, z,
-                    cx - hw, cy + hh, z
+                    c[0] * scale, c[1] * scale, z,
+                    c[2] * scale, c[3] * scale, z,
+                    c[4] * scale, c[5] * scale, z,
+                    c[6] * scale, c[7] * scale, z
                 };
                 float[] uvs = { 0, 1, 1, 1, 1, 0, 0, 0 };
                 short[] joints = {
@@ -384,13 +378,14 @@ public final class Gltf2DExporter {
                         slot.name));
             } else if (att instanceof MeshAttachmentModel mesh && mesh.vertices != null && mesh.vertices.size >= 6) {
                 int vCount = mesh.vertices.size / 2;
+                float[] worldVerts = world.meshVertices(slot, mesh);
                 float[] pos = new float[vCount * 3];
                 float[] uvs = new float[vCount * 2];
                 short[] joints = new short[vCount * 4];
                 float[] weights = new float[vCount * 4];
                 for (int v = 0; v < vCount; v++) {
-                    pos[v * 3] = mesh.vertices.get(v * 2) * scale;
-                    pos[v * 3 + 1] = mesh.vertices.get(v * 2 + 1) * scale;
+                    pos[v * 3] = worldVerts[v * 2] * scale;
+                    pos[v * 3 + 1] = worldVerts[v * 2 + 1] * scale;
                     pos[v * 3 + 2] = z;
                     if (mesh.regionUvs != null && mesh.regionUvs.size >= v * 2 + 2) {
                         uvs[v * 2] = mesh.regionUvs.get(v * 2);
@@ -413,10 +408,11 @@ public final class Gltf2DExporter {
                     for (DeformTimeline dt : slotDeforms) {
                         float[] first = dt.frameVertices[dt.frameVertices.length - 1];
                         if (first != null && first.length >= vCount * 2) {
+                            float[] offsets = world.deformOffsets(slot, mesh, first);
                             float[] delta = new float[vCount * 3];
                             for (int v = 0; v < vCount; v++) {
-                                delta[v * 3] = first[v * 2] * scale;
-                                delta[v * 3 + 1] = first[v * 2 + 1] * scale;
+                                delta[v * 3] = offsets[v * 2] * scale;
+                                delta[v * 3 + 1] = offsets[v * 2 + 1] * scale;
                             }
                             morphAccs.add(bin.addVec3Floats(delta, 34962));
                         }
@@ -668,6 +664,43 @@ public final class Gltf2DExporter {
         }
         sb.append('}');
         return new BuiltAsset(sb.toString(), binBytes);
+    }
+
+    /**
+     * {@code {a, b, c, d, x, y}} of a joint as a glTF viewer composes it: the product of the exported node
+     * translation, rotation, and scale up to the root. glTF nodes have no shear or transform modes, so this can
+     * differ from {@link BoneWorldMatrix}.
+     */
+    private static double[] nodeWorldMatrix(BoneModel bone, float scale) {
+        double[] m = { 1.0, 0.0, 0.0, 1.0, 0.0, 0.0 };
+        int guard = 0;
+        for (BoneModel cur = bone; cur != null && guard++ < 256; cur = cur.parent) {
+            double rad = Math.toRadians(cur.setupRotation);
+            double a = Math.cos(rad) * cur.setupScaleX;
+            double b = -Math.sin(rad) * cur.setupScaleY;
+            double c = Math.sin(rad) * cur.setupScaleX;
+            double d = Math.cos(rad) * cur.setupScaleY;
+            m = new double[] {
+                a * m[0] + b * m[2], a * m[1] + b * m[3],
+                c * m[0] + d * m[2], c * m[1] + d * m[3],
+                a * m[4] + b * m[5] + (double) cur.setupX * scale,
+                c * m[4] + d * m[5] + (double) cur.setupY * scale
+            };
+        }
+        return m;
+    }
+
+    /** A joint scaled to zero has no inverse; everything bound to it collapses onto its origin either way. */
+    private static double[] invert(double[] m) {
+        double det = m[0] * m[3] - m[1] * m[2];
+        if (Math.abs(det) < 1.0E-12) {
+            return new double[] { 1.0, 0.0, 0.0, 1.0, -m[4], -m[5] };
+        }
+        double a = m[3] / det;
+        double b = -m[1] / det;
+        double c = -m[2] / det;
+        double d = m[0] / det;
+        return new double[] { a, b, c, d, -(a * m[4] + b * m[5]), -(c * m[4] + d * m[5]) };
     }
 
     private static void fillTop4Weights(

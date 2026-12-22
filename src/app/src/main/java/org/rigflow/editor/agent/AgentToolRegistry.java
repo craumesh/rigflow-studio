@@ -2,6 +2,7 @@ package org.rigflow.editor.agent;
 
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.utils.JsonValue;
+import org.rigflow.editor.app.EditorGlobals;
 import org.rigflow.editor.autorig.AutoRigTemplateEngine;
 import org.rigflow.editor.autorig.AutoWeightEngine;
 import org.rigflow.editor.autorig.DrivenKeyEngine;
@@ -22,6 +23,7 @@ import org.rigflow.editor.live.AnimationStateMachine;
 import org.rigflow.editor.live.LiveStudioPanel;
 import org.rigflow.editor.live.StageCameraRig;
 import org.rigflow.editor.live.StagePostProcessConfig;
+import org.rigflow.editor.mesh.NewAttachment;
 import org.rigflow.editor.model.AnimationModel;
 import org.rigflow.editor.model.AttachmentModel;
 import org.rigflow.editor.model.BoneModel;
@@ -46,12 +48,14 @@ import org.rigflow.editor.project.Project;
 import org.rigflow.editor.project.io.ProjectIO;
 import org.rigflow.editor.project.io.ProjectSidecarStore;
 import org.rigflow.editor.project.io.SplitProjectBundleIO;
+import org.rigflow.editor.puppet.HeadTurnRigBuilder;
 import org.rigflow.editor.puppet.KeyformPose;
 import org.rigflow.editor.puppet.ParameterBinding;
 import org.rigflow.editor.puppet.PuppetRigManager;
 import org.rigflow.editor.runtime.animation.RotateTimeline;
 import org.rigflow.editor.runtime.animation.TranslateTimeline;
 import org.rigflow.editor.ui.StudioFileActions;
+import org.rigflow.editor.undo.UndoManager;
 import org.rigflow.editor.validation.RigIssue;
 import org.rigflow.editor.validation.RigValidator;
 import org.rigflow.editor.deform.VertexGlueLink;
@@ -65,6 +69,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -72,10 +77,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 import javax.imageio.ImageIO;
 
 /**
- * Central registry of all 39 end-to-end RigFlow LLM/MCP automation tools covering project lifecycle,
+ * Central registry of all 43 end-to-end RigFlow LLM/MCP automation tools covering project lifecycle,
  * ingestion, auto-rigging, meshes, weights, warps, driven keys, physics, VTuber puppetry,
  * animation, NLA, lip-sync, state machines, stage output, validation, headless rendering, and export.
  * Also exports MCP, OpenAI, and Gemini function-calling JSON schemas.
@@ -114,10 +122,21 @@ public final class AgentToolRegistry {
             return AgentToolResult.failure("Unknown tool: " + toolName);
         }
         try {
-            if (!tool.readOnly() && !"project.undo".equals(toolName) && !"project.redo".equals(toolName)) {
-                session.pushUndoSnapshot(toolName);
+            // The steps of a recipe come through here one by one.
+            boolean onModelThread = tool instanceof BuiltInTool && !"workflow.run_recipe".equals(toolName);
+            AgentToolResult result = onModelThread(() -> {
+                if (session.project() != null) {
+                    ProjectSidecarStore.claimFor(session.project()); // or the tool would work on the rig of the project open in the editor
+                }
+                if (!tool.readOnly() && !"project.undo".equals(toolName) && !"project.redo".equals(toolName)) {
+                    session.pushUndoSnapshot(toolName);
+                }
+                return onModelThread ? tool.execute(session, args) : null;
+            });
+            if (!onModelThread) {
+                // The tool of a plugin may hand work to the main thread and wait for it, so it must not be on it.
+                result = tool.execute(session, args);
             }
-            AgentToolResult result = tool.execute(session, args);
             session.bumpRevision();
             session.recordAudit(toolName, result.ok(), result.error());
             return result;
@@ -144,25 +163,48 @@ public final class AgentToolRegistry {
             if (Files.isDirectory(path)) {
                 var loaded = SplitProjectBundleIO.loadBundle(path, true);
                 s.setProject(loaded.project());
+                loaded.project().skeletons.forEach(SkeletonModel::setToSetupPose);
                 return AgentToolResult.success("{\"kind\":\"bundle\",\"skeletons\":" + loaded.project().skeletons.size + "}");
             }
             ProjectIO io = new ProjectIO();
             Project loaded = io.loadProject(new FileHandle(path.toFile()));
             s.setProject(loaded);
+            loaded.skeletons.forEach(SkeletonModel::setToSetupPose);
             return AgentToolResult.success("{\"kind\":\"rigflow\",\"skeletons\":" + loaded.skeletons.size + "}");
         });
-        add("project.save", "project", "Save active project as .rigflow-proj bundle (or .rigflow with companion sidecar).",
+        add("project.save", "project", "Save active project to path: a .rigflow file with its sidecar, or a .rigflow-proj bundle for any other name (a bundle does not keep pictures and meshes). Without path it is project.rigflow.",
                 obj("{\"path\":{\"type\":\"string\"},\"format\":{\"type\":\"string\"}}"), false, (s, a) -> {
-            Path out = s.resolveSafePath(str(a, "path", "project.rigflow-proj"));
-            String fmt = str(a, "format", "bundle").toLowerCase(Locale.ROOT);
+            String path = str(a, "path", null);
+            String fmt = str(a, "format", path == null ? "rigflow" : "bundle").toLowerCase(Locale.ROOT);
+            if (path == null) path = "rigflow".equals(fmt) ? "project.rigflow" : "project" + SplitProjectBundleIO.BUNDLE_EXTENSION;
+            Path out = s.resolveSafePath(path);
             if ("rigflow".equals(fmt) || out.toString().endsWith(".rigflow")) {
                 ProjectIO io = new ProjectIO();
-                io.saveProject(s.ensureProject(), new FileHandle(out.toFile()), false);
-                return AgentToolResult.success("{\"saved\":\"" + esc(out.toString()) + "\"}", List.of(), List.of(out.toString()));
+                FileHandle file = new FileHandle(out.toFile());
+                if (!io.saveProject(s.ensureProject(), file, false)) {
+                    return AgentToolResult.failure("Unable to write " + out);
+                }
+                if (!io.sidecarSaved) {
+                    return AgentToolResult.failure("Wrote " + out + " but not " + out.getFileName() + ProjectSidecarStore.SIDECAR_SUFFIX
+                            + ": the warp deformers, parameters, physics, and other sidecar data are not saved");
+                }
+                Path aside;
+                try {
+                    aside = ProjectSidecarStore.setStaleSidecarAside(s.ensureProject(), file);
+                } catch (IOException e) {
+                    return AgentToolResult.failure("Wrote " + out + ", but the sidecar file that was there could not be renamed and would be loaded with it: " + e);
+                }
+                return AgentToolResult.success("{\"saved\":\"" + esc(out.toString()) + "\"}",
+                        aside == null ? List.of() : List.of("This project has no warp deformers, parameters, or other sidecar data. The sidecar file that was there is now " + aside.getFileName() + "."),
+                        List.of(out.toString()));
             }
             var sum = SplitProjectBundleIO.saveBundle(s.ensureProject(), out, false);
+            int left = 0;
+            for (SkeletonModel sk : s.ensureProject().skeletons) left += sk.attachments.size;
             return AgentToolResult.success("{\"saved\":\"" + esc(out.toString()) + "\",\"files\":" + sum.fileCount() + "}",
-                    List.of(), List.of(out.toString()));
+                    left == 0 ? List.of() : List.of("A .rigflow-proj bundle does not keep pictures and meshes: " + left
+                            + " attachments are not in it. Save to a path that ends in .rigflow to keep them."),
+                    List.of(out.toString()));
         });
         add("project.inspect", "project", "Inspect active project state, skeletons, bones, slots, animations, and sidecars.",
                 obj("{}"), true, (s, a) -> AgentToolResult.success(s.inspectStateJson()));
@@ -221,17 +263,35 @@ public final class AgentToolRegistry {
                 obj("{\"slot\":{\"type\":\"string\"},\"bone\":{\"type\":\"string\"},\"imagePath\":{\"type\":\"string\"},\"width\":{\"type\":\"number\"},\"height\":{\"type\":\"number\"}}"),
                 false, (s, a) -> {
             SkeletonModel sk = s.ensureActiveSkeleton(str(a, "skeleton", null));
-            String boneName = str(a, "bone", "root");
-            BoneModel bone = findOrCreateBone(sk, boneName);
             String slotName = str(a, "slot", "image_slot");
-            SlotModel slot = findOrCreateSlot(sk, slotName, bone);
-            RegionAttachmentModel reg = new RegionAttachmentModel();
+            List<String> warnings = new ArrayList<>();
+            String image = str(a, "imagePath", "");
+            String imagePath = image.isBlank() ? slotName : pathInImagesFolder(s, sk, image, warnings);
+            SlotModel slot = findSlot(sk, slotName);
+            String boneName = str(a, "bone", slot == null ? "root" : slot.bone.name);
+            BoneModel bone = findOrCreateBone(sk, boneName);
+            if (slot == null) {
+                slot = findOrCreateSlot(sk, slotName, bone);
+            } else if (slot.bone != bone) {
+                // The art that the slot has stays where it is in the setup pose. changeBone reads the runtime bones,
+                // which follow the animated pose in Animate mode.
+                boolean animateMode = EditorGlobals.editor.animateMode;
+                EditorGlobals.editor.animateMode = false;
+                try {
+                    sk.updateWorldTransform();
+                    slot.changeBone(bone);
+                } finally {
+                    EditorGlobals.editor.animateMode = animateMode;
+                }
+            }
+            RegionAttachmentModel reg = NewAttachment.placeFor(slot);
             reg.name = slotName;
-            reg.imagePath = str(a, "imagePath", "");
             reg.width = num(a, "width", 128.0f);
             reg.height = num(a, "height", 128.0f);
-            slot.activeAttachment = reg;
-            return AgentToolResult.success("{\"slot\":\"" + esc(slot.name) + "\",\"bone\":\"" + esc(bone.name) + "\"}");
+            NewAttachment.addTo(slot, reg);
+            reg.setImagePath(imagePath);
+            return AgentToolResult.success("{\"slot\":\"" + esc(slot.name) + "\",\"bone\":\"" + esc(bone.name)
+                    + "\",\"attachment\":\"" + esc(reg.name) + "\"}", warnings, List.of());
         });
         add("assets.relink_missing", "import", "Scan a directory and automatically relink moved or renamed image attachments.",
                 obj("{\"imagesDir\":{\"type\":\"string\"}}"), false, (s, a) -> {
@@ -245,7 +305,6 @@ public final class AgentToolRegistry {
                 false, (s, a) -> {
             SkeletonModel sk = s.ensureActiveSkeleton(str(a, "skeleton", null));
             String slotName = str(a, "slot", sk.slots.notEmpty() ? sk.slots.first().name : "mesh_slot");
-            SlotModel slot = findOrCreateSlot(sk, slotName, sk.bones.first());
             String rawImg = str(a, "imagePath", "");
             BufferedImage img;
             if (!rawImg.isBlank()) {
@@ -256,13 +315,21 @@ public final class AgentToolRegistry {
             }
             SmartMeshRemesher.MeshGeometry geom = SmartMeshRemesher.generateFromImage(
                     img, (int) num(a, "alphaThreshold", 128), 1.5f, (int) num(a, "interiorStep", 8));
+            if (geom.triangles().length == 0 || isFlat(geom.verticesXY())) {
+                return AgentToolResult.failure("No mesh: the opaque part of the picture is less than two pixels wide or high");
+            }
+            SlotModel slot = findSlot(sk, slotName);
+            if (slot == null) slot = findOrCreateSlot(sk, slotName, sk.bones.first());
             MeshAttachmentModel mesh = new MeshAttachmentModel();
             mesh.name = slotName + "_mesh";
-            mesh.imagePath = rawImg;
+            List<String> warnings = new ArrayList<>();
+            mesh.imagePath = rawImg.isBlank() ? "" : pathInImagesFolder(s, sk, rawImg, warnings);
             geom.applyTo(mesh, img.getWidth(), img.getHeight());
-            slot.activeAttachment = mesh;
-            return AgentToolResult.success("{\"slot\":\"" + esc(slot.name) + "\",\"vertices\":" + (geom.verticesXY().length / 2)
-                    + ",\"triangles\":" + (geom.triangles().length / 3) + "}");
+            NewAttachment.moveTo(NewAttachment.placeFor(slot), mesh, img.getWidth(), img.getHeight());
+            NewAttachment.addTo(slot, mesh);
+            return AgentToolResult.success("{\"slot\":\"" + esc(slot.name) + "\",\"attachment\":\"" + esc(mesh.name)
+                    + "\",\"vertices\":" + (geom.verticesXY().length / 2)
+                    + ",\"triangles\":" + (geom.triangles().length / 3) + "}", warnings, List.of());
         });
 
         // --- 3. Rigging, Constraints, Weights & Deformers (10) ---
@@ -294,6 +361,7 @@ public final class AgentToolRegistry {
             if (a != null && a.has("y")) b.setupY = num(a, "y", b.setupY);
             if (a != null && a.has("rotation")) b.setupRotation = num(a, "rotation", b.setupRotation);
             if (a != null && a.has("length")) b.length = num(a, "length", b.length);
+            refreshAnimatePose(sk, b);
             return AgentToolResult.success("{\"bone\":\"" + esc(b.name) + "\",\"totalBones\":" + sk.bones.size + "}");
         });
         add("bone.delete", "rig", "Delete a named non-root bone from the active skeleton.",
@@ -423,7 +491,7 @@ public final class AgentToolRegistry {
             return AgentToolResult.success("{\"id\":\"" + esc(rule.id()) + "\",\"totalRules\":" + s.drivenKeys().all().size() + "}");
         });
 
-        // --- 4. Physics & VTuber Puppet (6) ---
+        // --- 4. Physics & VTuber Puppet (7) ---
         add("physics.add_spring_chain", "physics", "Attach a 2D spring physics preset (HAIR_SILKY, HAIR_BOUNCY, RIBBON_CAPE, SOFT_JIGGLE, TAIL_HEAVY, EARS_SPRINGY) to bones.",
                 obj("{\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"bone\":{\"type\":\"string\"},\"preset\":{\"type\":\"string\"}}"),
                 false, (s, a) -> {
@@ -468,6 +536,29 @@ public final class AgentToolRegistry {
             b.setKeyform(new KeyformPose(num(a, "maxDx", 10), 0, num(a, "maxRot", 8), 0, 0, 0, null), 2);
             PuppetRigManager.addBinding(b);
             return AgentToolResult.success("{\"bindingId\":\"" + esc(b.id) + "\",\"totalBindings\":" + PuppetRigManager.allBindings().size() + "}");
+        });
+        add("puppet.build_head_turn", "puppet", "Turn front-view head art into a 2.5D head: warp deformers with 5x5 keyforms on ParamAngleX/Y and a tilt on ParamAngleZ. Parts are found by slot and folder names (KO/EN) and position; 'warnings' lists the guesses, 'roles' corrects them (slot name to face, nose, mouth, eye, brow, ear, hair_front, hair_side, hair_back, neck, ornament, or none). maxVisualDeg (1 to 45, default 30) is the turn to the side at a parameter value of 30; up and down it stops at 35, diagonally at 45 in total. Run it again to rebuild.",
+                obj("{\"maxVisualDeg\":{\"type\":\"number\"},\"depth\":{\"type\":\"number\"},\"perspective\":{\"type\":\"number\"},\"roles\":{\"type\":\"object\"}}"),
+                false, (s, a) -> {
+            SkeletonModel sk = s.ensureActiveSkeleton(str(a, "skeleton", null));
+            HeadTurnRigBuilder.Settings def = HeadTurnRigBuilder.Settings.defaults();
+            HeadTurnRigBuilder.Settings settings = new HeadTurnRigBuilder.Settings(num(a, "maxVisualDeg", def.maxVisualDeg()),
+                    num(a, "depth", def.depth()), num(a, "perspective", def.perspective()));
+            Map<String, String> roles = new LinkedHashMap<>();
+            if (a != null && a.has("roles")) {
+                for (JsonValue r = a.get("roles").child; r != null; r = r.next) roles.put(r.name, r.asString());
+            }
+            HeadTurnRigBuilder.Report rep = HeadTurnRigBuilder.build(sk, settings, roles);
+            if (!rep.ok()) return AgentToolResult.failure(rep.error());
+            StringBuilder parts = new StringBuilder();
+            for (HeadTurnRigBuilder.Part p : rep.parts()) {
+                if (!parts.isEmpty()) parts.append(',');
+                parts.append('"').append(esc(p.name())).append("\":[")
+                        .append(String.join(",", p.slots().stream().map(n -> "\"" + esc(n) + "\"").toList())).append(']');
+            }
+            return AgentToolResult.success("{\"headBone\":\"" + esc(rep.headBone()) + "\",\"headBoneCreated\":" + rep.headBoneCreated()
+                    + ",\"slotsMoved\":" + rep.slotsMoved() + ",\"meshesMade\":" + rep.meshesMade()
+                    + ",\"parts\":{" + parts + "}}", rep.notes(), List.of());
         });
         add("puppet.set_params_and_expression", "puppet", "Set puppet parameter value(s) and optionally evaluate onto the active skeleton.",
                 obj("{\"param\":{\"type\":\"string\"},\"value\":{\"type\":\"number\"},\"autoBreath\":{\"type\":\"boolean\"}}"),
@@ -643,9 +734,11 @@ public final class AgentToolRegistry {
                     }
                     PoseAsset mirrorAsset = new PoseAsset(found.id() + "_mirror", found.name() + "_mirror", found.category(), found.createdAtMs(), mirrored);
                     int applied = PoseLibraryManager.applyPose(mirrorAsset, sk, null, blend, relative);
+                    if (!EditorGlobals.editor.animateMode) refreshAnimatePose(sk, sk.bones.toArray(BoneModel.class));
                     return AgentToolResult.success("{\"action\":\"mirror_apply\",\"pose\":\"" + esc(found.name()) + "\",\"appliedBones\":" + applied + "}");
                 }
                 int applied = PoseLibraryManager.applyPose(found, sk, null, blend, relative);
+                if (!EditorGlobals.editor.animateMode) refreshAnimatePose(sk, sk.bones.toArray(BoneModel.class));
                 return AgentToolResult.success("{\"action\":\"apply\",\"pose\":\"" + esc(found.name()) + "\",\"appliedBones\":" + applied + "}");
             }
             List<BonePoseEntry> entries = new ArrayList<>();
@@ -786,15 +879,17 @@ public final class AgentToolRegistry {
                     var base = new HeadlessRigPreviewRenderer.RenderOptions(w, h, true, false, true, false, 0.5f);
                     var rich = new HeadlessRigPreviewRenderer.RichRenderOptions(
                             base, null, true, false, false, StagePostProcessConfig.OutputMode.TRANSPARENT_ALPHA);
+                    BoneModel swayBone = sk.bones.size > 0 ? sk.bones.first() : null;
+                    float restRotation = swayBone != null ? swayBone.animateRotation : 0.0f;
                     for (int fi = 0; fi < frameCount; fi++) {
-                        if (sk.bones.size > 0) {
-                            sk.bones.first().animateRotation = (float) Math.sin(fi * Math.PI * 2.0 / frameCount) * 10.0f;
+                        if (swayBone != null) {
+                            swayBone.animateRotation = restRotation + (float) Math.sin(fi * Math.PI * 2.0 / frameCount) * 10.0f;
                         }
                         BufferedImage img = HeadlessRigPreviewRenderer.renderRichToImage(sk, rich);
                         int[] argb = img.getRGB(0, 0, w, h, null, 0, w);
                         frames.add(new ModernMediaExportBridge.AnimationFrame(argb, durationMs));
                     }
-                    if (sk.bones.size > 0) sk.bones.first().animateRotation = 0.0f;
+                    if (swayBone != null) swayBone.animateRotation = restRotation;
                     byte[] animWebp = ModernMediaExportBridge.encodeAnimatedWebp(w, h, frames, 0, 0x00000000);
                     Files.write(out, animWebp);
                     bytes = animWebp.length;
@@ -945,15 +1040,13 @@ public final class AgentToolRegistry {
         AgentToolResult run(AgentSession session, JsonValue args) throws Exception;
     }
 
+    private record BuiltInTool(String name, String category, String description, String inputSchemaJson, boolean readOnly,
+            ToolFn fn) implements AgentTool {
+        @Override public AgentToolResult execute(AgentSession s, JsonValue a) throws Exception { return this.fn.run(s, a); }
+    }
+
     private static void add(String name, String category, String desc, String schema, boolean readOnly, ToolFn fn) {
-        register(new AgentTool() {
-            @Override public String name() { return name; }
-            @Override public String category() { return category; }
-            @Override public String description() { return desc; }
-            @Override public String inputSchemaJson() { return schema; }
-            @Override public boolean readOnly() { return readOnly; }
-            @Override public AgentToolResult execute(AgentSession s, JsonValue a) throws Exception { return fn.run(s, a); }
-        });
+        register(new BuiltInTool(name, category, desc, schema, readOnly, fn));
     }
 
     private static String obj(String propsJson) {
@@ -976,6 +1069,50 @@ public final class AgentToolRegistry {
         return AgentToolResult.escape(s);
     }
 
+    /**
+     * Runs work on a session's project on the main thread, when a GUI is up. There is one set of warps, bindings, and
+     * the like for all projects, which the editor changes on that thread too: a tool on another thread could take it
+     * over halfway through a change, or lose it to the editor halfway through its own.
+     * The session has its own project, so nothing goes into the editor's undo history meanwhile.
+     */
+    static <T> T onModelThread(Callable<T> work) throws Exception {
+        Callable<T> unrecorded = () -> {
+            UndoManager.pauseRecording();
+            try {
+                return work.call();
+            } finally {
+                UndoManager.resumeRecording();
+            }
+        };
+        if (EditorGlobals.editor == null || EditorGlobals.editor.headlessFlag || EditorGlobals.editor.mainThread == Thread.currentThread()) {
+            return unrecorded.call();
+        }
+        FutureTask<T> task = new FutureTask<>(unrecorded);
+        EditorGlobals.runOnMainThreadAndWait(task);
+        try {
+            return task.get();
+        } catch (ExecutionException e) {
+            throw e.getCause() instanceof Exception cause ? cause : e;
+        }
+    }
+
+    /**
+     * Brings the animate pose, which the headless preview draws, up to date after a tool changed the setup pose of
+     * the given bones: they return to their setup transform, then the current puppet parameter values apply again.
+     */
+    private static void refreshAnimatePose(SkeletonModel sk, BoneModel... changed) {
+        for (BoneModel b : changed) {
+            b.animateX = b.setupX;
+            b.animateY = b.setupY;
+            b.animateRotation = b.setupRotation;
+            b.animateScaleX = b.setupScaleX;
+            b.animateScaleY = b.setupScaleY;
+            b.animateShearX = b.setupShearX;
+            b.animateShearY = b.setupShearY;
+        }
+        PuppetRigManager.evaluateAndApply(sk);
+    }
+
     private static BoneModel findOrCreateBone(SkeletonModel sk, String name) {
         for (BoneModel b : sk.bones) {
             if (name.equals(b.name)) return b;
@@ -987,6 +1124,44 @@ public final class AgentToolRegistry {
         b.parent = sk.bones.notEmpty() ? sk.bones.first() : null;
         sk.bones.add(b);
         return b;
+    }
+
+    /** Whether all {@code x, y} pairs are on one horizontal or vertical line. */
+    private static boolean isFlat(float[] xy) {
+        boolean sameX = true;
+        boolean sameY = true;
+        for (int i = 2; i + 1 < xy.length; i += 2) {
+            sameX &= xy[i] == xy[0];
+            sameY &= xy[i + 1] == xy[1];
+        }
+        return sameX || sameY;
+    }
+
+    /**
+     * The path an attachment keeps for a picture of the workspace. The editor looks for it from the images folder of
+     * the skeleton; a skeleton without one gets the folder of the picture. A picture that is not in the images folder
+     * keeps its path and adds a warning, because the editor will not find it.
+     */
+    private static String pathInImagesFolder(AgentSession s, SkeletonModel sk, String raw, List<String> warnings) {
+        Path file;
+        try {
+            file = s.workspaceRoot().resolve(raw).normalize();
+        } catch (InvalidPathException e) {
+            warnings.add("'" + raw + "' is not a file path, so the editor will show the picture as missing.");
+            return raw;
+        }
+        if ((sk.imagesPath == null || sk.imagesPath.isBlank()) && file.startsWith(s.workspaceRoot()) && Files.isRegularFile(file)) {
+            sk.imagesPath = file.getParent().toString();
+        }
+        // After saving, the folder is relative to the project file.
+        Path base = sk.project == null || sk.project.filePath == null ? s.workspaceRoot() : Path.of(sk.project.filePath).getParent();
+        Path images = base.resolve(sk.imagesPath == null ? "" : sk.imagesPath).normalize();
+        if (file.startsWith(images)) return images.relativize(file).toString().replace('\\', '/');
+        Path inFolder = images.resolve(raw).normalize();
+        if (!inFolder.startsWith(images) || !Files.isRegularFile(inFolder) && !Files.isRegularFile(images.resolve(raw + ".png"))) {
+            warnings.add("The editor looks for pictures in " + images + " and will show '" + raw + "' as missing. Put the file there.");
+        }
+        return raw;
     }
 
     private static SlotModel findSlot(SkeletonModel sk, String name) {

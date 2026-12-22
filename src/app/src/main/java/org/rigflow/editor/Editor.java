@@ -383,6 +383,9 @@ public final class Editor extends ApplicationAdapter {
     }
 
     public void updateSlotVisibility(SkeletonModel skeletonModel, boolean syncSelected) {
+        if (this.headlessFlag) {
+            return; // hides what the tree and the viewport settings say to hide; headless has neither
+        }
         Object selectedObject = EditorGlobals.tree.getOverItem();
         int slotCount = skeletonModel.slots.size;
         for (int j = 0; j < slotCount; ++j) {
@@ -751,12 +754,14 @@ public final class Editor extends ApplicationAdapter {
                             vertexCount = 8;
                             floatArray = vertices.items;
                             regionAttachment.computeWorldVertices(editorSlot.bone, floatArray, 0, 2);
+                            if (!useSetupPose) ViewportClippingContext.applyWarps(editorSlot, floatArray, 4, 2);
                             triangles = ViewportClippingContext.QUAD_TRIANGLES;
                         } else if (attachment instanceof MeshAttachment) {
                             MeshAttachment meshAttachment = (MeshAttachment)attachment;
                             vertexCount = meshAttachment.worldVerticesLength;
                             floatArray = vertices.setSize(vertexCount);
                             meshAttachment.computeWorldVertices(editorSlot, 0, vertexCount, floatArray, 0, 2);
+                            if (!useSetupPose) ViewportClippingContext.applyWarps(editorSlot, floatArray, vertexCount >> 1, 2);
                             triangles = meshAttachment.triangles;
                         }
                     }

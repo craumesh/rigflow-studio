@@ -85,7 +85,7 @@ public final class EditorViewManager {
             }
             return;
         }
-        Actor actor = descriptor.actorFactory().get();
+        Actor actor = ViewRegistry.dynamicActor(descriptor);
         if (actor == null) {
             return;
         }
@@ -522,7 +522,8 @@ public final class EditorViewManager {
 
     public static void animatePane(EditorPane pane, Actor target, MinimizedPanesBar minimizedPanesBar, boolean restoring) {
         for (PaneTabButton tab : pane.tabs) {
-            minimizedViews.add(EditorView.findByName(tab.getName()));
+            EditorView view = ViewRegistry.findBuiltIn(tab.getName());
+            if (view != null) minimizedViews.add(view);
         }
         EditorSplitPane parent = (EditorSplitPane)pane.getParent();
         Vector2 panePosition = pane.localToStageCoordinates(EditorGlobals.tempVec2B.set(0.0f, 0.0f));
@@ -597,7 +598,8 @@ public final class EditorViewManager {
             this.editorPane.getColor().a = 1.0f;
             EditorGlobals.editor.prefsPanes.save();
             for (PaneTabButton paneTabButton : this.editorPane.tabs) {
-                EditorViewManager.minimizedViews.remove(EditorView.findByName(paneTabButton.getName()));
+                EditorView view = ViewRegistry.findBuiltIn(paneTabButton.getName());
+                if (view != null) EditorViewManager.minimizedViews.remove(view);
             }
             return true;
         }

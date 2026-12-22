@@ -1,10 +1,14 @@
 package org.rigflow.editor.autorig;
 
+import org.rigflow.editor.app.EditorGlobals;
 import org.rigflow.editor.model.BoneModel;
+import org.rigflow.editor.model.BoneWorldMatrix;
 import org.rigflow.editor.model.SkeletonModel;
 import org.rigflow.editor.model.SlotModel;
 import org.rigflow.editor.physics.SpringPhysicsConfig;
 import org.rigflow.editor.physics.SpringPhysicsManager;
+import org.rigflow.editor.puppet.HeadParts;
+import org.rigflow.editor.puppet.LayerNames;
 import org.rigflow.editor.puppet.PuppetRigManager;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,8 +31,18 @@ public final class AutoRigTemplateEngine {
 
     public record RigReport(Template template, int bonesCreated, int slotsBound, int physicsChainsAdded, boolean vtuberParamsInitialized) {}
 
+    /** Share of the height that the face takes in {@link Template#VTUBER_BUST_25D}. */
+    private static final float BUST_FACE_HEIGHT = 0.32f;
+
     private AutoRigTemplateEngine() {}
 
+    /**
+     * Adds the bones of a template that the skeleton does not have yet and, with {@code bindSlots}, moves slots to
+     * the bones their names ask for. The art stays where it is in the setup pose; the animate pose is reset to it.
+     *
+     * @param heightPx height of the figure; {@link Template#VTUBER_BUST_25D} takes it from the face art instead when
+     *                 there is a slot that shows one
+     */
     public static RigReport applyTemplate(
             SkeletonModel skeleton, Template template, float heightPx, boolean bindSlots, boolean attachPhysics) {
         if (skeleton == null || template == null) {
@@ -63,6 +77,11 @@ public final class AutoRigTemplateEngine {
                 created += ensureBone(skeleton, byName, "leg_R_lower", "leg_R_upper", h * 0.22f, 0, 0, h * 0.22f);
             }
             case VTUBER_BUST_25D -> {
+                HeadParts head = HeadParts.find(skeleton);
+                if (head != null) {
+                    created += placeBustOnArt(skeleton, byName, head.faceBox());
+                    break;
+                }
                 created += ensureBone(skeleton, byName, "torso", "root", 0, h * 0.25f, 90, h * 0.3f);
                 created += ensureBone(skeleton, byName, "neck", "torso", h * 0.3f, 0, 0, h * 0.08f);
                 created += ensureBone(skeleton, byName, "head", "neck", h * 0.08f, 0, 0, h * 0.32f);
@@ -100,11 +119,18 @@ public final class AutoRigTemplateEngine {
         int bound = 0;
         if (bindSlots && skeleton.slots != null) {
             for (SlotModel slot : skeleton.slots) {
+                if (slot != null && slot.bone == null) slot.bone = byName.get("root");
+            }
+            skeleton.setToSetupPose();
+            // changeBone reads the runtime bones, which know neither the new bones nor the setup pose yet.
+            // Only the editor can update them: in the runtime SDK a skeleton has no slots here.
+            if (skeleton.slots.notEmpty()) skeleton.updateWorldTransform();
+            for (SlotModel slot : skeleton.slots) {
                 if (slot == null || slot.name == null) continue;
                 String targetBone = matchSemanticBoneName(slot.name);
                 BoneModel bm = targetBone != null ? byName.get(targetBone) : null;
                 if (bm != null) {
-                    slot.bone = bm;
+                    if (slot.bone != bm) slot.changeBone(bm);
                     bound++;
                 }
             }
@@ -141,16 +167,67 @@ public final class AutoRigTemplateEngine {
         return new RigReport(template, created, bound, chains, vtuberInit);
     }
 
+    /** The bones of {@link Template#VTUBER_BUST_25D}, each at the art it will carry. */
+    private static int placeBustOnArt(SkeletonModel skeleton, Map<String, BoneModel> byName, HeadParts.Box face) {
+        Map<String, HeadParts.Box> art = new LinkedHashMap<>();
+        BoneWorldMatrix world = new BoneWorldMatrix(BoneWorldMatrix.Pose.SETUP);
+        for (SlotModel slot : skeleton.slots) {
+            String bone = matchSemanticBoneName(slot.name);
+            HeadParts.Box box = bone == null ? null : HeadParts.artBox(world, slot);
+            if (box != null) art.merge(bone, box, HeadParts.Box::union);
+        }
+        float h = face.height() / BUST_FACE_HEIGHT;
+        float x = face.centerX();
+        float chin = face.minY();
+        HeadParts.Box neck = art.get("neck");
+        float neckX = neck == null ? x : neck.centerX();
+        float neckY = neck == null ? chin - h * 0.08f : Math.min(neck.minY(), chin);
+        int created = 0;
+        created += ensureBoneAt(skeleton, byName, "torso", "root", neckX, neckY - h * 0.3f, 90, h * 0.3f);
+        created += ensureBoneAt(skeleton, byName, "neck", "torso", neckX, neckY, 90, Math.max(1.0f, chin - neckY));
+        created += ensureBoneAt(skeleton, byName, "head", "neck", x, chin, 90, face.height());
+        created += ensureBoneOn(skeleton, byName, "eye_L", art, x - h * 0.07f, chin + h * 0.16f, h * 0.03f);
+        created += ensureBoneOn(skeleton, byName, "eye_R", art, x + h * 0.07f, chin + h * 0.16f, h * 0.03f);
+        created += ensureBoneOn(skeleton, byName, "brow_L", art, x - h * 0.07f, chin + h * 0.21f, h * 0.02f);
+        created += ensureBoneOn(skeleton, byName, "brow_R", art, x + h * 0.07f, chin + h * 0.21f, h * 0.02f);
+        created += ensureBoneOn(skeleton, byName, "mouth", art, x, chin + h * 0.08f, h * 0.03f);
+        created += ensureHairBone(skeleton, byName, "hair_front", art, x, chin + h * 0.28f, h * 0.2f);
+        created += ensureHairBone(skeleton, byName, "hair_side_L", art, x - h * 0.12f, chin + h * 0.22f, h * 0.25f);
+        created += ensureHairBone(skeleton, byName, "hair_side_R", art, x + h * 0.12f, chin + h * 0.22f, h * 0.25f);
+        created += ensureHairBone(skeleton, byName, "hair_back", art, x, chin + h * 0.24f, h * 0.36f);
+        return created;
+    }
+
+    /** A bone in the center of its art, or at the given place without art. */
+    private static int ensureBoneOn(SkeletonModel sk, Map<String, BoneModel> byName, String name,
+            Map<String, HeadParts.Box> art, float worldX, float worldY, float length) {
+        HeadParts.Box box = art.get(name);
+        return box == null ? ensureBoneAt(sk, byName, name, "head", worldX, worldY, 90, length)
+                : ensureBoneAt(sk, byName, name, "head", box.centerX(), box.centerY(), 90, length);
+    }
+
+    /** A bone that hangs from the top of its art, or from the given place without art. */
+    private static int ensureHairBone(SkeletonModel sk, Map<String, BoneModel> byName, String name,
+            Map<String, HeadParts.Box> art, float worldX, float worldY, float length) {
+        HeadParts.Box box = art.get(name);
+        return box == null ? ensureBoneAt(sk, byName, name, "head", worldX, worldY, -90, length)
+                : ensureBoneAt(sk, byName, name, "head", box.centerX(), box.maxY(), -90, box.height());
+    }
+
     /** Matches English and Korean layer/slot names to canonical template bone names. */
     public static String matchSemanticBoneName(String rawName) {
         if (rawName == null || rawName.isBlank()) return null;
-        String n = rawName.toLowerCase(Locale.ROOT);
+        // "왼쪽 눈썹" and "왼쪽_눈썹" are the "왼쪽눈썹" below.
+        String n = rawName.toLowerCase(Locale.ROOT).replaceAll("(?<=[가-힣])[\\s_-]+(?=[가-힣])", "");
         if (containsAny(n, "hair_front", "bangs", "앞머리")) return "hair_front";
         if (containsAny(n, "hair_side_l", "side_hair_l", "왼쪽옆머리")) return "hair_side_L";
         if (containsAny(n, "hair_side_r", "side_hair_r", "오른쪽옆머리")) return "hair_side_R";
         if (containsAny(n, "hair_back", "back_hair", "뒷머리", "hair", "머리칼")) return "hair_back";
         if (containsAny(n, "brow_l", "eyebrow_l", "왼쪽눈썹", "왼눈썹")) return "brow_L";
         if (containsAny(n, "brow_r", "eyebrow_r", "오른쪽눈썹", "오른눈썹")) return "brow_R";
+        if (containsAny(n, "eyelash", "iris", "pupil", "sclera", "eye_white", "eyewhite", "속눈썹", "눈동자", "흰자")) {
+            return LayerNames.isLeft(rawName) ? "eye_L" : "eye_R";
+        }
         if (containsAny(n, "eye_l", "left_eye", "왼눈", "왼쪽눈")) return "eye_L";
         if (containsAny(n, "eye_r", "right_eye", "오른눈", "오른쪽눈", "eye", "눈")) return "eye_R";
         if (containsAny(n, "mouth", "lip", "입술", "입")) return "mouth";
@@ -163,6 +240,10 @@ public final class AutoRigTemplateEngine {
         if (containsAny(n, "tail", "꼬리")) return "tail_1";
         if (containsAny(n, "hip", "pelvis", "골반", "허리")) return "hips";
         if (containsAny(n, "torso", "body", "chest", "몸통", "상체", "가슴")) return "torso";
+        // Short words that are also parts of others, such as 코 in 코트, count only as whole words.
+        for (String word : List.of("ear", "nose", "cheek", "귀", "코", "볼")) {
+            if (LayerNames.containsWord(rawName, word)) return "head";
+        }
         return null;
     }
 
@@ -171,6 +252,20 @@ public final class AutoRigTemplateEngine {
             if (s.contains(t)) return true;
         }
         return false;
+    }
+
+    /** Like {@link #ensureBone}, with the place and rotation in world space. */
+    private static int ensureBoneAt(
+            SkeletonModel sk, Map<String, BoneModel> byName,
+            String name, String parentName, float worldX, float worldY, float worldRotation, float length) {
+        if (byName.containsKey(name)) return 0;
+        float[] m = new BoneWorldMatrix(BoneWorldMatrix.Pose.SETUP).of(byName.get(parentName));
+        float det = m[0] * m[3] - m[1] * m[2];
+        float dx = worldX - m[4];
+        float dy = worldY - m[5];
+        float rotation = worldRotation - (float) Math.toDegrees(Math.atan2(m[2], m[0]));
+        return ensureBone(sk, byName, name, parentName, (dx * m[3] - dy * m[1]) / det, (dy * m[0] - dx * m[2]) / det,
+                EditorGlobals.normalizeAngle(rotation), length);
     }
 
     private static int ensureBone(
@@ -185,6 +280,9 @@ public final class AutoRigTemplateEngine {
         b.setupX = x;
         b.setupY = y;
         b.setupRotation = rot;
+        b.animateX = x;
+        b.animateY = y;
+        b.animateRotation = rot;
         b.length = length;
         sk.bones.add(b);
         byName.put(name, b);

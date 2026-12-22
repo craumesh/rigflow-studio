@@ -160,7 +160,7 @@ public class SoaDeformAndDistContractTest {
         assertTrue("LLM-AUTOMATION-GUIDE.md exists", Files.isRegularFile(guide));
         String content = Files.readString(guide, StandardCharsets.UTF_8);
         List<AgentTool> tools = AgentToolRegistry.all();
-        assertEquals("42 registered tools", 42, tools.size());
+        assertEquals("43 registered tools", 43, tools.size());
         for (AgentTool tool : tools) {
             assertTrue("guide missing tool: " + tool.name(), content.contains(tool.name()));
         }

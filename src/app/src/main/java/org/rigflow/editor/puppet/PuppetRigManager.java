@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /**
  * Thread-safe sidecar manager orchestrating VTuber/2.5D puppet parameters, 1D/2D/3D bindings,
@@ -88,6 +89,25 @@ public final class PuppetRigManager {
         return new ArrayList<>(BINDINGS);
     }
 
+    public static synchronized void removeBindings(Predicate<ParameterBinding> filter) {
+        if (BINDINGS.removeIf(filter)) {
+            notifyListeners();
+        }
+    }
+
+    /** True when keyforms computed by a generator drive the target, for example a warp deformer's id. */
+    public static synchronized boolean isGenerated(ParameterBinding.TargetKind kind, String targetId) {
+        for (ParameterBinding b : BINDINGS) {
+            if (b.generator != null && b.targetKind == kind && b.targetId.equals(targetId)) return true;
+        }
+        return false;
+    }
+
+    static synchronized void retargetBindings(ParameterBinding.TargetKind kind, Map<String, String> newIds, Predicate<ParameterBinding> filter) {
+        BINDINGS.replaceAll(b -> b.targetKind == kind && newIds.containsKey(b.targetId) && filter.test(b)
+                ? b.withTarget(newIds.get(b.targetId)) : b);
+    }
+
     public static ExpressionController expressions() {
         return EXPRESSIONS;
     }
@@ -115,7 +135,7 @@ public final class PuppetRigManager {
     public static synchronized int synthesizeAllCorners() {
         int total = 0;
         for (ParameterBinding b : BINDINGS) {
-            total += b.synthesizeFourCorners();
+            if (b.generator == null) total += b.synthesizeFourCorners();
         }
         return total;
     }
@@ -123,7 +143,7 @@ public final class PuppetRigManager {
     public static synchronized int reflectAllHorizontal() {
         int total = 0;
         for (ParameterBinding b : BINDINGS) {
-            total += b.reflectMotionHorizontal(0);
+            if (b.generator == null) total += b.reflectMotionHorizontal(0);
         }
         return total;
     }
@@ -138,16 +158,7 @@ public final class PuppetRigManager {
         for (ParameterBinding b : BINDINGS) {
             KeyformPose pose = b.evaluate(values);
             switch (b.targetKind) {
-                case WARP_DEFORMER -> {
-                    WarpDeformer d = WarpDeformerManager.get(b.targetId);
-                    if (d != null && pose.warpDeltaControlPoints() != null) {
-                        d.resetToRest();
-                        int len = Math.min(d.controlPoints.length, pose.warpDeltaControlPoints().length);
-                        for (int i = 0; i < len; i++) {
-                            d.controlPoints[i] += pose.warpDeltaControlPoints()[i];
-                        }
-                    }
-                }
+                case WARP_DEFORMER -> applyToWarp(b, pose);
                 case BONE -> {
                     if (skeleton != null) {
                         BoneModel bm = skeleton.findBone(b.targetId);
@@ -168,6 +179,29 @@ public final class PuppetRigManager {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * Puts generated warp deformers, which are saved bent the way they were last shown, in the pose of the current
+     * parameter values. Warp deformers shaped by hand keep their saved shape until a parameter moves.
+     */
+    public static synchronized void evaluateGeneratedWarps() {
+        for (ParameterBinding b : BINDINGS) {
+            if (b.generator != null && b.targetKind == ParameterBinding.TargetKind.WARP_DEFORMER) {
+                applyToWarp(b, b.evaluate(PARAM_VALUES));
+            }
+        }
+    }
+
+    private static void applyToWarp(ParameterBinding b, KeyformPose pose) {
+        WarpDeformer d = WarpDeformerManager.get(b.targetId);
+        if (d != null && pose.warpDeltaControlPoints() != null) {
+            d.resetToRest();
+            int len = Math.min(d.controlPoints.length, pose.warpDeltaControlPoints().length);
+            for (int i = 0; i < len; i++) {
+                d.controlPoints[i] += pose.warpDeltaControlPoints()[i];
             }
         }
     }

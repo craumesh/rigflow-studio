@@ -514,7 +514,11 @@ public final class ProjectIO {
         }
     }
 
+    /** Whether the sidecar file, too, was up to date after the last {@link #saveProject}. */
+    public boolean sidecarSaved;
+
     public boolean saveProject(Project project, FileHandle file, boolean createBackup) throws IOException {
+        this.sidecarSaved = false;
         if (createBackup) {
             this.backupProject(project, this.listBackupFiles());
         }
@@ -559,6 +563,7 @@ public final class ProjectIO {
         }
         try {
             ProjectSidecarStore.saveSidecarFor(project, file);
+            this.sidecarSaved = true;
         } catch (Throwable e) {
             EditorGlobals.logWarning("Unable to write sidecar file for: " + file, e);
         }

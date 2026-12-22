@@ -10,6 +10,7 @@ import org.rigflow.editor.importer.layered.KritaKraReader;
 import org.rigflow.editor.importer.layered.LayeredDocument;
 import org.rigflow.editor.importer.layered.LayeredSkeletonBuilder;
 import org.rigflow.editor.importer.layered.PsdBinaryReader;
+import org.rigflow.editor.mesh.NewAttachment;
 import org.rigflow.editor.model.BoneModel;
 import org.rigflow.editor.model.MeshAttachmentModel;
 import org.rigflow.editor.model.SkeletonModel;
@@ -265,9 +266,9 @@ public final class StudioFileActions {
             slot.skeleton = skel;
             slot.name = "svg_" + shape.id();
             slot.bone = root;
-            slot.activeAttachment = mesh;
             skel.slots.add(slot);
             skel.drawOrder.add(slot);
+            NewAttachment.addTo(slot, mesh);
         }
         return shapes.size();
     }

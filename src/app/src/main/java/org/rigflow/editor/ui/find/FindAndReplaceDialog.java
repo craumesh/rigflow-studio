@@ -50,6 +50,7 @@ import org.rigflow.editor.model.SkinModel;
 import org.rigflow.editor.model.SkinPlaceholderModel;
 import org.rigflow.editor.model.SlotModel;
 import org.rigflow.editor.model.TransformConstraintModel;
+import org.rigflow.editor.puppet.RigNameLink;
 import org.rigflow.editor.ui.dialog.EditorDialog;
 import org.rigflow.editor.ui.menu.PopupMenuItemButton;
 import org.rigflow.editor.ui.menu.SelectionPopupMenu;
@@ -60,6 +61,8 @@ import org.rigflow.editor.ui.widget.EditorScrollPane;
 import org.rigflow.editor.ui.widget.EditorTextField;
 import org.rigflow.editor.ui.widget.ImageWidget;
 import org.rigflow.editor.undo.UndoManager;
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 public final class FindAndReplaceDialog extends EditorDialog {
@@ -591,11 +594,14 @@ public final class FindAndReplaceDialog extends EditorDialog {
             return;
         }
         UndoManager.beginGroup();
+        Map<SelectableModel, String> oldNames = new IdentityHashMap<>();
         for (FindReplaceEntry replaceEntry : this.resultEntries) {
             if (!replaceEntry.checkBox.isChecked()) continue;
             UndoManager.record(replaceEntry.item);
             replaceEntry.applyName(replaceEntry.newName, true);
+            if (replaceEntry instanceof ItemNameReplaceEntry) oldNames.put((SelectableModel)replaceEntry.item, replaceEntry.oldName);
         }
+        RigNameLink.follow(oldNames);
         EditorGlobals.tree.rebuildAllTrees(true);
     }
 

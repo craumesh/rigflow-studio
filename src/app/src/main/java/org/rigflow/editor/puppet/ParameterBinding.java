@@ -28,6 +28,11 @@ public final class ParameterBinding {
     public final int warpCols;
     public final int warpRows;
     public boolean extendedInterpolation;
+    /**
+     * Name of the generator that computed the keyforms, or null for keyforms made by hand. Corner synthesis and
+     * reflection leave generated keyforms alone: they would replace computed poses with sums of others.
+     */
+    public String generator;
     public final Map<String, KeyformPose> keyforms = new LinkedHashMap<>();
 
     public ParameterBinding(
@@ -62,6 +67,15 @@ public final class ParameterBinding {
         this.warpCols = warpCols;
         this.warpRows = warpRows;
         this.extendedInterpolation = extendedInterpolation;
+    }
+
+    /** The same binding on another target. */
+    ParameterBinding withTarget(String newTargetId) {
+        ParameterBinding b = new ParameterBinding(this.id, this.targetKind, newTargetId, this.paramIds, this.axisKnots,
+                this.warpCols, this.warpRows, this.extendedInterpolation);
+        b.generator = this.generator;
+        b.keyforms.putAll(this.keyforms);
+        return b;
     }
 
     public void setKeyform(KeyformPose pose, int... indices) {
@@ -189,8 +203,9 @@ public final class ParameterBinding {
                 .append(",\"targetId\":\"").append(escape(b.targetId)).append('"')
                 .append(",\"warpCols\":").append(b.warpCols)
                 .append(",\"warpRows\":").append(b.warpRows)
-                .append(",\"extended\":").append(b.extendedInterpolation)
-                .append(",\"paramIds\":[");
+                .append(",\"extended\":").append(b.extendedInterpolation);
+        if (b.generator != null) sb.append(",\"generator\":\"").append(escape(b.generator)).append('"');
+        sb.append(",\"paramIds\":[");
         for (int i = 0; i < b.paramIds.size(); i++) {
             if (i > 0) sb.append(',');
             sb.append('"').append(escape(b.paramIds.get(i))).append('"');
@@ -256,6 +271,7 @@ public final class ParameterBinding {
                 obj.getInt("warpCols", 0),
                 obj.getInt("warpRows", 0),
                 obj.getBoolean("extended", false));
+        b.generator = obj.getString("generator", null);
         JsonValue kf = obj.get("keyforms");
         if (kf != null) {
             for (JsonValue entry = kf.child; entry != null; entry = entry.next) {

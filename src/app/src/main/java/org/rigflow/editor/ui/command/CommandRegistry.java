@@ -13,6 +13,8 @@ import org.rigflow.editor.model.EventModel;
 import org.rigflow.editor.model.SkeletonModel;
 import org.rigflow.editor.model.SkinModel;
 import org.rigflow.editor.model.SlotModel;
+import org.rigflow.editor.puppet.HeadTurnAction;
+import org.rigflow.editor.puppet.HeadTurnRigBuilder;
 import org.rigflow.editor.tree.ItemTreeNode;
 import org.rigflow.editor.ui.pane.EditorView;
 import org.rigflow.editor.ui.pane.EditorViewManager;
@@ -470,6 +472,22 @@ public final class CommandRegistry {
                         EditorGlobals.ui.showToast(next ? "Auto breath/blink enabled." : "Auto breath/blink paused.");
                     }
                 }));
+        out.add(new StudioCommand(
+                "puppet.headTurn",
+                StudioCommand.CAT_ACTION,
+                "Puppet: Build Head Turn (30 degrees)",
+                "Turn front-view art into a 2.5D head that follows Head X/Y/Z",
+                "",
+                "head turn angle 2.5d vtuber face yaw pitch roll warp keyform",
+                () -> HeadTurnAction.run(HeadTurnRigBuilder.Settings.defaults())));
+        out.add(new StudioCommand(
+                "puppet.headTurnWide",
+                StudioCommand.CAT_ACTION,
+                "Puppet: Build Wide Head Turn (45 degrees)",
+                "Like Build Head Turn, with 45 degrees to the sides and 35 up and down",
+                "",
+                "wide head turn angle 2.5d vtuber face yaw pitch roll warp keyform",
+                () -> HeadTurnAction.run(HeadTurnRigBuilder.Settings.wide())));
         out.add(new StudioCommand(
                 "puppet.synthesizeCorners",
                 StudioCommand.CAT_ANIMATION,

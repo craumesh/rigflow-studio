@@ -57,6 +57,14 @@ public class SplitSave {
         }
     }
 
+    /** Takes out the tabs of views that do not exist. Call {@link #pruneEmpty()} next. */
+    public final void removeMissingViews() {
+        for (Object entry : this.contents) {
+            if (entry instanceof SplitSave split) split.removeMissingViews();
+            else if (entry instanceof PaneSave pane) pane.removeMissingViews();
+        }
+    }
+
     public final Object pruneEmpty() {
         if (this.contents.isEmpty()) {
             return null;

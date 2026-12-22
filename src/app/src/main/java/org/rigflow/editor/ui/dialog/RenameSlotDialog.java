@@ -5,6 +5,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import org.rigflow.editor.app.EditorGlobals;
 import org.rigflow.editor.model.AttachmentModel;
 import org.rigflow.editor.model.SlotModel;
+import org.rigflow.editor.puppet.RigNameLink;
 import org.rigflow.editor.ui.widget.EditorCheckBox;
 import org.rigflow.editor.undo.UndoManager;
 
@@ -54,7 +55,9 @@ public final class RenameSlotDialog extends NameInputDialog {
 
     @Override
     protected void applyName(String name) {
+        String oldName = this.slotModel.name;
         this.slotModel.name = name;
+        RigNameLink.follow(this.slotModel, oldName);
         if (this.renameAttachmentCheckBox != null) {
             isRenameAttachmentChecked = this.renameAttachmentCheckBox.isChecked();
             if (isRenameAttachmentChecked) {

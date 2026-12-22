@@ -35,17 +35,17 @@ public final class LlmAgentAndMcpServerTest {
     public void toolCatalogExposesAll39ToolsAndExportsMcpOpenAiGeminiSchemas() throws Exception {
         List<AgentTool> tools = AgentToolRegistry.all();
         assertTrue("at least 38 tools registered (got " + tools.size() + ")", tools.size() >= 38);
-        assertEquals("exact 42 built-in tools", 42, tools.size());
+        assertEquals("exact 43 built-in tools", 43, tools.size());
 
         Path tmp = Files.createTempDirectory("rigflow-schemas-test");
         try {
             AgentToolRegistry.exportSchemaBundle(tmp);
             JsonValue mcp = new JsonReader().parse(Files.readString(tmp.resolve("mcp-tools.json"), StandardCharsets.UTF_8));
-            assertEquals("MCP tools/list matches registry", 42, mcp.get("tools").size);
+            assertEquals("MCP tools/list matches registry", 43, mcp.get("tools").size);
             JsonValue openai = new JsonReader().parse(Files.readString(tmp.resolve("openai-tools.json"), StandardCharsets.UTF_8));
-            assertEquals("OpenAI tool array matches registry", 42, openai.size);
+            assertEquals("OpenAI tool array matches registry", 43, openai.size);
             JsonValue gemini = new JsonReader().parse(Files.readString(tmp.resolve("gemini-tools.json"), StandardCharsets.UTF_8));
-            assertEquals("Gemini functionDeclarations matches registry", 42, gemini.get(0).get("functionDeclarations").size);
+            assertEquals("Gemini functionDeclarations matches registry", 43, gemini.get(0).get("functionDeclarations").size);
             assertTrue("MCP client config references --mcp",
                     Files.readString(tmp.resolve("mcp-client-config.json"), StandardCharsets.UTF_8).contains("--mcp"));
         } finally {

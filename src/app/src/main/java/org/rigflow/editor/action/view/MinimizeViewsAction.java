@@ -10,7 +10,7 @@ import org.rigflow.editor.ui.pane.EditorSplitPane;
 import org.rigflow.editor.ui.pane.EditorView;
 import org.rigflow.editor.ui.pane.EditorViewManager;
 import org.rigflow.editor.ui.pane.MinimizedPanesBar;
-import org.rigflow.editor.ui.pane.PaneTabButton;
+import org.rigflow.editor.ui.pane.ViewRegistry;
 
 public final class MinimizeViewsAction extends EditorAction {
 
@@ -58,8 +58,12 @@ public final class MinimizeViewsAction extends EditorAction {
                 EditorPane editorPane = panes.get(paneIndex);
                 paneSizes.add(new Vector2(editorPane.getWidth(), editorPane.getHeight()));
                 if (editorPane == parent) continue;
-                PaneTabButton activeTab = editorPane.getActiveTab();
-                EditorView activeView = EditorView.findByName(activeTab.getName());
+                // A studio in front goes along with the built-in views of its pane.
+                EditorView activeView = ViewRegistry.findBuiltIn(editorPane.getActiveTab().getName());
+                for (int j = 0; activeView == null && j < editorPane.tabs.size; ++j) {
+                    activeView = ViewRegistry.findBuiltIn(editorPane.tabs.get(j).getName());
+                }
+                if (activeView == null) continue;
                 if (!editorPane.isCollapsed()) {
                     EditorViewManager.collapseView(activeView.itemName, false, false);
                 }

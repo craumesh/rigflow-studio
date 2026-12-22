@@ -9,7 +9,7 @@ This document describes the architecture, runtime module boundaries, and extensi
 | Artifact | Entry / Facade | Purpose |
 | --- | --- | --- |
 | `rigflow-launcher.jar` | `Launcher.main` | Bootstrap launcher configuring native access, LWJGL FFM memory backend, splash window, and CLI dispatch |
-| `rigflow.jar` | `Editor` (multi-release JAR) | Full desktop studio, headless CLI, 42-tool MCP server, bundled libraries, and platform natives |
+| `rigflow.jar` | `Editor` (multi-release JAR) | Full desktop studio, headless CLI, 43-tool MCP server, bundled libraries, and platform natives |
 | `rigflow-runtime.jar` | `RigFlowRuntimeFacade` | Lightweight embeddable runtime and cross-engine exporter SDK (`./build.sh runtime-sdk`) |
 
 ### Allowed JDK Modules (`DIST_MODULES`)
@@ -28,7 +28,7 @@ APIs outside this set (`java.net.http`, `jdk.httpserver`, `javax.xml`, `java.sql
 ```text
 src/app/src/main/java/org/rigflow/
 ├── editor/
-│   ├── agent/          # AgentSession, AgentToolRegistry (42 tools), McpJsonRpcServer,
+│   ├── agent/          # AgentSession, AgentToolRegistry (43 tools), McpJsonRpcServer,
 │   │                   # Loopback HTTP server, WorkflowRecipeRunner, HeadlessRigPreviewRenderer
 │   ├── app/cli/        # EditorCommandLine, ExtendedCliCommand, CliBatchRunner
 │   ├── autorig/        # AutoRigTemplateEngine (5 templates), DrivenKey rules
@@ -45,7 +45,8 @@ src/app/src/main/java/org/rigflow/
 │   ├── plugin/         # RigFlowPlugin SPI & plugin lifecycle manager
 │   ├── pose/           # PoseLibraryManager (save, blend, X-mirror)
 │   ├── project/io/     # ProjectIO (atomic save), ProjectSidecarStore, SplitBundleIO
-│   ├── puppet/         # PuppetRigManager (16 VTuber params, 1D/2D keyforms)
+│   ├── puppet/         # PuppetRigManager (16 VTuber params, 1D/2D keyforms),
+│   │                   # HeadTurnRigBuilder (2.5D head turn from front-view art)
 │   ├── ui/             # Obsidian Studio theme, UiMetrics, CommandRegistry, StudioEventBus,
 │   │                   # ViewRegistry, docking workspace, dialogs
 │   └── viewport/       # StagePostProcessPass, WarpCanvasOverlay, vector gizmos
@@ -73,6 +74,7 @@ src/app/src/main/java/org/rigflow/
 
 ### 3.4 Plugin & AI Inference SPI
 - `RigFlowPlugin` registers custom commands, views, agent tools, and lifecycle hooks with clean rollback/unload isolation so faulty plugins cannot crash healthy extensions.
+- While the editor window is up, built-in agent tools run on the main thread, one after another with the user's edits. The tools of plugins run on the thread of the request; they reach the project open in the editor through `EditorGlobals.runOnMainThreadAndWait`. Warps and bindings exist once for all projects, and the editor may take them back while such a tool runs: to change those of its session, a tool calls `ProjectSidecarStore.claimFor(session.project())` and makes the change inside one `runOnMainThreadAndWait`.
 - `AiInferenceProvider` / `AiInferenceRegistry` order providers by priority and ship a built-in zero-dependency heuristic lip-sync provider (`builtin.heuristic_lipsync`).
 
 ### 3.5 JDK 25 Runtime Features
