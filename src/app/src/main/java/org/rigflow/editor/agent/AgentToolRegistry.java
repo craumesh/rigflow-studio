@@ -2,6 +2,7 @@ package org.rigflow.editor.agent;
 
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.utils.JsonValue;
+import org.rigflow.editor.app.EditorGlobals;
 import org.rigflow.editor.autorig.AutoRigTemplateEngine;
 import org.rigflow.editor.autorig.AutoWeightEngine;
 import org.rigflow.editor.autorig.DrivenKeyEngine;
@@ -46,12 +47,14 @@ import org.rigflow.editor.project.Project;
 import org.rigflow.editor.project.io.ProjectIO;
 import org.rigflow.editor.project.io.ProjectSidecarStore;
 import org.rigflow.editor.project.io.SplitProjectBundleIO;
+import org.rigflow.editor.puppet.HeadTurnRigBuilder;
 import org.rigflow.editor.puppet.KeyformPose;
 import org.rigflow.editor.puppet.ParameterBinding;
 import org.rigflow.editor.puppet.PuppetRigManager;
 import org.rigflow.editor.runtime.animation.RotateTimeline;
 import org.rigflow.editor.runtime.animation.TranslateTimeline;
 import org.rigflow.editor.ui.StudioFileActions;
+import org.rigflow.editor.undo.UndoManager;
 import org.rigflow.editor.validation.RigIssue;
 import org.rigflow.editor.validation.RigValidator;
 import org.rigflow.editor.deform.VertexGlueLink;
@@ -72,10 +75,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 import javax.imageio.ImageIO;
 
 /**
- * Central registry of all 39 end-to-end RigFlow LLM/MCP automation tools covering project lifecycle,
+ * Central registry of all 43 end-to-end RigFlow LLM/MCP automation tools covering project lifecycle,
  * ingestion, auto-rigging, meshes, weights, warps, driven keys, physics, VTuber puppetry,
  * animation, NLA, lip-sync, state machines, stage output, validation, headless rendering, and export.
  * Also exports MCP, OpenAI, and Gemini function-calling JSON schemas.
@@ -114,10 +120,21 @@ public final class AgentToolRegistry {
             return AgentToolResult.failure("Unknown tool: " + toolName);
         }
         try {
-            if (!tool.readOnly() && !"project.undo".equals(toolName) && !"project.redo".equals(toolName)) {
-                session.pushUndoSnapshot(toolName);
+            // The steps of a recipe come through here one by one.
+            boolean onModelThread = tool instanceof BuiltInTool && !"workflow.run_recipe".equals(toolName);
+            AgentToolResult result = onModelThread(() -> {
+                if (session.project() != null) {
+                    ProjectSidecarStore.claimFor(session.project()); // or the tool would work on the rig of the project open in the editor
+                }
+                if (!tool.readOnly() && !"project.undo".equals(toolName) && !"project.redo".equals(toolName)) {
+                    session.pushUndoSnapshot(toolName);
+                }
+                return onModelThread ? tool.execute(session, args) : null;
+            });
+            if (!onModelThread) {
+                // The tool of a plugin may hand work to the main thread and wait for it, so it must not be on it.
+                result = tool.execute(session, args);
             }
-            AgentToolResult result = tool.execute(session, args);
             session.bumpRevision();
             session.recordAudit(toolName, result.ok(), result.error());
             return result;
@@ -144,11 +161,13 @@ public final class AgentToolRegistry {
             if (Files.isDirectory(path)) {
                 var loaded = SplitProjectBundleIO.loadBundle(path, true);
                 s.setProject(loaded.project());
+                loaded.project().skeletons.forEach(SkeletonModel::setToSetupPose);
                 return AgentToolResult.success("{\"kind\":\"bundle\",\"skeletons\":" + loaded.project().skeletons.size + "}");
             }
             ProjectIO io = new ProjectIO();
             Project loaded = io.loadProject(new FileHandle(path.toFile()));
             s.setProject(loaded);
+            loaded.skeletons.forEach(SkeletonModel::setToSetupPose);
             return AgentToolResult.success("{\"kind\":\"rigflow\",\"skeletons\":" + loaded.skeletons.size + "}");
         });
         add("project.save", "project", "Save active project as .rigflow-proj bundle (or .rigflow with companion sidecar).",
@@ -294,6 +313,7 @@ public final class AgentToolRegistry {
             if (a != null && a.has("y")) b.setupY = num(a, "y", b.setupY);
             if (a != null && a.has("rotation")) b.setupRotation = num(a, "rotation", b.setupRotation);
             if (a != null && a.has("length")) b.length = num(a, "length", b.length);
+            refreshAnimatePose(sk, b);
             return AgentToolResult.success("{\"bone\":\"" + esc(b.name) + "\",\"totalBones\":" + sk.bones.size + "}");
         });
         add("bone.delete", "rig", "Delete a named non-root bone from the active skeleton.",
@@ -423,7 +443,7 @@ public final class AgentToolRegistry {
             return AgentToolResult.success("{\"id\":\"" + esc(rule.id()) + "\",\"totalRules\":" + s.drivenKeys().all().size() + "}");
         });
 
-        // --- 4. Physics & VTuber Puppet (6) ---
+        // --- 4. Physics & VTuber Puppet (7) ---
         add("physics.add_spring_chain", "physics", "Attach a 2D spring physics preset (HAIR_SILKY, HAIR_BOUNCY, RIBBON_CAPE, SOFT_JIGGLE, TAIL_HEAVY, EARS_SPRINGY) to bones.",
                 obj("{\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"bone\":{\"type\":\"string\"},\"preset\":{\"type\":\"string\"}}"),
                 false, (s, a) -> {
@@ -468,6 +488,29 @@ public final class AgentToolRegistry {
             b.setKeyform(new KeyformPose(num(a, "maxDx", 10), 0, num(a, "maxRot", 8), 0, 0, 0, null), 2);
             PuppetRigManager.addBinding(b);
             return AgentToolResult.success("{\"bindingId\":\"" + esc(b.id) + "\",\"totalBindings\":" + PuppetRigManager.allBindings().size() + "}");
+        });
+        add("puppet.build_head_turn", "puppet", "Turn front-view head art into a 2.5D head: warp deformers with 5x5 keyforms on ParamAngleX/Y and a tilt on ParamAngleZ. Parts are found by slot and folder names (KO/EN) and position; 'warnings' lists the guesses, 'roles' corrects them (slot name to face, nose, mouth, eye, brow, ear, hair_front, hair_side, hair_back, neck, ornament, or none). maxVisualDeg (1 to 45, default 30) is the turn to the side at a parameter value of 30; up and down it stops at 35, diagonally at 45 in total. Run it again to rebuild.",
+                obj("{\"maxVisualDeg\":{\"type\":\"number\"},\"depth\":{\"type\":\"number\"},\"perspective\":{\"type\":\"number\"},\"roles\":{\"type\":\"object\"}}"),
+                false, (s, a) -> {
+            SkeletonModel sk = s.ensureActiveSkeleton(str(a, "skeleton", null));
+            HeadTurnRigBuilder.Settings def = HeadTurnRigBuilder.Settings.defaults();
+            HeadTurnRigBuilder.Settings settings = new HeadTurnRigBuilder.Settings(num(a, "maxVisualDeg", def.maxVisualDeg()),
+                    num(a, "depth", def.depth()), num(a, "perspective", def.perspective()));
+            Map<String, String> roles = new LinkedHashMap<>();
+            if (a != null && a.has("roles")) {
+                for (JsonValue r = a.get("roles").child; r != null; r = r.next) roles.put(r.name, r.asString());
+            }
+            HeadTurnRigBuilder.Report rep = HeadTurnRigBuilder.build(sk, settings, roles);
+            if (!rep.ok()) return AgentToolResult.failure(rep.error());
+            StringBuilder parts = new StringBuilder();
+            for (HeadTurnRigBuilder.Part p : rep.parts()) {
+                if (!parts.isEmpty()) parts.append(',');
+                parts.append('"').append(esc(p.name())).append("\":[")
+                        .append(String.join(",", p.slots().stream().map(n -> "\"" + esc(n) + "\"").toList())).append(']');
+            }
+            return AgentToolResult.success("{\"headBone\":\"" + esc(rep.headBone()) + "\",\"headBoneCreated\":" + rep.headBoneCreated()
+                    + ",\"slotsMoved\":" + rep.slotsMoved() + ",\"meshesMade\":" + rep.meshesMade()
+                    + ",\"parts\":{" + parts + "}}", rep.notes(), List.of());
         });
         add("puppet.set_params_and_expression", "puppet", "Set puppet parameter value(s) and optionally evaluate onto the active skeleton.",
                 obj("{\"param\":{\"type\":\"string\"},\"value\":{\"type\":\"number\"},\"autoBreath\":{\"type\":\"boolean\"}}"),
@@ -643,9 +686,11 @@ public final class AgentToolRegistry {
                     }
                     PoseAsset mirrorAsset = new PoseAsset(found.id() + "_mirror", found.name() + "_mirror", found.category(), found.createdAtMs(), mirrored);
                     int applied = PoseLibraryManager.applyPose(mirrorAsset, sk, null, blend, relative);
+                    if (!EditorGlobals.editor.animateMode) refreshAnimatePose(sk, sk.bones.toArray(BoneModel.class));
                     return AgentToolResult.success("{\"action\":\"mirror_apply\",\"pose\":\"" + esc(found.name()) + "\",\"appliedBones\":" + applied + "}");
                 }
                 int applied = PoseLibraryManager.applyPose(found, sk, null, blend, relative);
+                if (!EditorGlobals.editor.animateMode) refreshAnimatePose(sk, sk.bones.toArray(BoneModel.class));
                 return AgentToolResult.success("{\"action\":\"apply\",\"pose\":\"" + esc(found.name()) + "\",\"appliedBones\":" + applied + "}");
             }
             List<BonePoseEntry> entries = new ArrayList<>();
@@ -786,15 +831,17 @@ public final class AgentToolRegistry {
                     var base = new HeadlessRigPreviewRenderer.RenderOptions(w, h, true, false, true, false, 0.5f);
                     var rich = new HeadlessRigPreviewRenderer.RichRenderOptions(
                             base, null, true, false, false, StagePostProcessConfig.OutputMode.TRANSPARENT_ALPHA);
+                    BoneModel swayBone = sk.bones.size > 0 ? sk.bones.first() : null;
+                    float restRotation = swayBone != null ? swayBone.animateRotation : 0.0f;
                     for (int fi = 0; fi < frameCount; fi++) {
-                        if (sk.bones.size > 0) {
-                            sk.bones.first().animateRotation = (float) Math.sin(fi * Math.PI * 2.0 / frameCount) * 10.0f;
+                        if (swayBone != null) {
+                            swayBone.animateRotation = restRotation + (float) Math.sin(fi * Math.PI * 2.0 / frameCount) * 10.0f;
                         }
                         BufferedImage img = HeadlessRigPreviewRenderer.renderRichToImage(sk, rich);
                         int[] argb = img.getRGB(0, 0, w, h, null, 0, w);
                         frames.add(new ModernMediaExportBridge.AnimationFrame(argb, durationMs));
                     }
-                    if (sk.bones.size > 0) sk.bones.first().animateRotation = 0.0f;
+                    if (swayBone != null) swayBone.animateRotation = restRotation;
                     byte[] animWebp = ModernMediaExportBridge.encodeAnimatedWebp(w, h, frames, 0, 0x00000000);
                     Files.write(out, animWebp);
                     bytes = animWebp.length;
@@ -945,15 +992,13 @@ public final class AgentToolRegistry {
         AgentToolResult run(AgentSession session, JsonValue args) throws Exception;
     }
 
+    private record BuiltInTool(String name, String category, String description, String inputSchemaJson, boolean readOnly,
+            ToolFn fn) implements AgentTool {
+        @Override public AgentToolResult execute(AgentSession s, JsonValue a) throws Exception { return this.fn.run(s, a); }
+    }
+
     private static void add(String name, String category, String desc, String schema, boolean readOnly, ToolFn fn) {
-        register(new AgentTool() {
-            @Override public String name() { return name; }
-            @Override public String category() { return category; }
-            @Override public String description() { return desc; }
-            @Override public String inputSchemaJson() { return schema; }
-            @Override public boolean readOnly() { return readOnly; }
-            @Override public AgentToolResult execute(AgentSession s, JsonValue a) throws Exception { return fn.run(s, a); }
-        });
+        register(new BuiltInTool(name, category, desc, schema, readOnly, fn));
     }
 
     private static String obj(String propsJson) {
@@ -974,6 +1019,50 @@ public final class AgentToolRegistry {
 
     private static String esc(String s) {
         return AgentToolResult.escape(s);
+    }
+
+    /**
+     * Runs work on a session's project on the main thread, when a GUI is up. There is one set of warps, bindings, and
+     * the like for all projects, which the editor changes on that thread too: a tool on another thread could take it
+     * over halfway through a change, or lose it to the editor halfway through its own.
+     * The session has its own project, so nothing goes into the editor's undo history meanwhile.
+     */
+    static <T> T onModelThread(Callable<T> work) throws Exception {
+        Callable<T> unrecorded = () -> {
+            UndoManager.pauseRecording();
+            try {
+                return work.call();
+            } finally {
+                UndoManager.resumeRecording();
+            }
+        };
+        if (EditorGlobals.editor == null || EditorGlobals.editor.headlessFlag || EditorGlobals.editor.mainThread == Thread.currentThread()) {
+            return unrecorded.call();
+        }
+        FutureTask<T> task = new FutureTask<>(unrecorded);
+        EditorGlobals.runOnMainThreadAndWait(task);
+        try {
+            return task.get();
+        } catch (ExecutionException e) {
+            throw e.getCause() instanceof Exception cause ? cause : e;
+        }
+    }
+
+    /**
+     * Brings the animate pose, which the headless preview draws, up to date after a tool changed the setup pose of
+     * the given bones: they return to their setup transform, then the current puppet parameter values apply again.
+     */
+    private static void refreshAnimatePose(SkeletonModel sk, BoneModel... changed) {
+        for (BoneModel b : changed) {
+            b.animateX = b.setupX;
+            b.animateY = b.setupY;
+            b.animateRotation = b.setupRotation;
+            b.animateScaleX = b.setupScaleX;
+            b.animateScaleY = b.setupScaleY;
+            b.animateShearX = b.setupShearX;
+            b.animateShearY = b.setupShearY;
+        }
+        PuppetRigManager.evaluateAndApply(sk);
     }
 
     private static BoneModel findOrCreateBone(SkeletonModel sk, String name) {

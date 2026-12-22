@@ -88,7 +88,7 @@ Invoke via `java -XX:+UseCompactObjectHeaders -jar rigflow-launcher.jar <flags>`
 | `--save-bundle <dir>` / `--load-bundle <dir>` | Save or load `.rigflow-proj` split JSON bundle |
 | `--mcp` | Run stdio MCP JSON-RPC 2.0 server |
 | `--mcp-http <port>` | Run loopback-only (`127.0.0.1`) HTTP MCP server |
-| `--run-tool <name> --tool-args '<json>'` | Invoke one of the 42 agent tools directly |
+| `--run-tool <name> --tool-args '<json>'` | Invoke one of the 43 agent tools directly |
 | `--run-workflow <recipe>` | Run a built-in recipe or JSON workflow file |
 | `--export-tool-schemas <dir>` | Export MCP, OpenAI, and Gemini tool schemas |
 

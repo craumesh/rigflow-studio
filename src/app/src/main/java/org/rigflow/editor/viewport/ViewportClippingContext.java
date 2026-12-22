@@ -18,12 +18,15 @@ import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.FloatArray;
 import com.badlogic.gdx.utils.ShortArray;
 import org.rigflow.editor.app.EditorGlobals;
+import org.rigflow.editor.deform.WarpDeformerManager;
 import org.rigflow.editor.graphics.MultisampleFrameBuffer;
 import org.rigflow.editor.graphics.g2d.TwoColorPolygonBatch;
 import org.rigflow.editor.mesh.MeshEditMode;
 import org.rigflow.editor.model.AttachmentModel;
 import org.rigflow.editor.model.EditorSlot;
+import org.rigflow.editor.model.SkeletonModel;
 import org.rigflow.editor.path.PolygonEditMode;
+import org.rigflow.editor.project.io.ProjectSidecarStore;
 import org.rigflow.editor.model.AttachmentModelSource;
 import org.rigflow.editor.runtime.BlendMode;
 import org.rigflow.editor.runtime.Bone;
@@ -180,6 +183,18 @@ public final class ViewportClippingContext {
         this.twoColorPolygonBatch.setShader((ShaderProgram)null);
     }
 
+    /** Bends world vertices with the slot's warp deformers, which belong to one project at a time. */
+    public static void applyWarps(EditorSlot slot, float[] worldVertices, int vertexCount, int stride) {
+        if (WarpDeformerManager.isEmpty()) return;
+        SkeletonModel model = slot.slotModel.skeleton;
+        if (!ProjectSidecarStore.isSidecarOwnedBy(model.project)) return;
+        Skeleton skeleton = slot.bone.skeleton;
+        WarpDeformerManager.applyToSlotVertices(model.name, slot.slotModel.name, worldVertices, 0, vertexCount, stride, name -> {
+            Bone bone = skeleton.findBone(name);
+            return bone == null ? null : new float[] { bone.a, bone.b, bone.c, bone.d, bone.worldX, bone.worldY };
+        });
+    }
+
     private void drawAttachmentWithShader(ShaderProgram shader, boolean linearFilter, EditorSlot editorSlot, Attachment attachment) {
         int vertexFloatCount = 0;
         Color tintColor = EditorGlobals.tempColorMain;
@@ -192,6 +207,7 @@ public final class ViewportClippingContext {
             vertexFloatCount = 24;
             floatArray = this.vertices.setSize(vertexFloatCount);
             regionAttachment.computeWorldVertices(editorSlot.bone, floatArray, 0, 6);
+            applyWarps(editorSlot, floatArray, 4, 6);
             triangles = QUAD_TRIANGLES;
             TextureRegion region = regionAttachment.getRegion();
             texture = region.getTexture();
@@ -203,6 +219,7 @@ public final class ViewportClippingContext {
             vertexFloatCount = worldVerticesLength * 3;
             floatArray = this.vertices.setSize(vertexFloatCount);
             meshAttachment.computeWorldVertices(editorSlot, 0, worldVerticesLength, floatArray, 0, 6);
+            applyWarps(editorSlot, floatArray, worldVerticesLength >> 1, 6);
             triangles = meshAttachment.triangles;
             TextureRegion region = meshAttachment.getRegion();
             texture = region.getTexture();
@@ -317,7 +334,6 @@ public final class ViewportClippingContext {
         float[] uvs = null;
         Color tintColor = EditorGlobals.tempColorMain;
         boolean hasCompositing = !org.rigflow.editor.compositing.SlotCompositingManager.isEmpty();
-        boolean hasWarpDeformers = !org.rigflow.editor.deform.WarpDeformerManager.isEmpty();
         Array<Slot> drawOrder = skeleton.drawOrder;
         int slotCount = drawOrder.size;
         for (int j = 0; j < slotCount; ++j) {
@@ -334,10 +350,7 @@ public final class ViewportClippingContext {
                         vertexFloatCount = vertexStride << 2;
                         worldVertices = this.vertices.setSize(vertexFloatCount);
                         regionAttachment.computeWorldVertices(slot.bone, worldVertices, 0, vertexStride);
-                        if (hasWarpDeformers) {
-                            org.rigflow.editor.deform.WarpDeformerManager.applyToSlotVertices(
-                                    slot.bone.skeleton.toString(), slot.slotData.name, worldVertices, 0, 4, vertexStride);
-                        }
+                        applyWarps((EditorSlot)slot, worldVertices, 4, vertexStride);
                         triangles = QUAD_TRIANGLES;
                         TextureRegion region = regionAttachment.getRegion();
                         texture = region.getTexture();
@@ -351,10 +364,7 @@ public final class ViewportClippingContext {
                         vertexFloatCount = worldVerticesLength * (vertexStride >> 1);
                         worldVertices = this.vertices.setSize(vertexFloatCount);
                         meshAttachment.computeWorldVertices(slot, 0, worldVerticesLength, worldVertices, 0, vertexStride);
-                        if (hasWarpDeformers) {
-                            org.rigflow.editor.deform.WarpDeformerManager.applyToSlotVertices(
-                                    slot.bone.skeleton.toString(), slot.slotData.name, worldVertices, 0, worldVerticesLength >> 1, vertexStride);
-                        }
+                        applyWarps((EditorSlot)slot, worldVertices, worldVerticesLength >> 1, vertexStride);
                         triangles = meshAttachment.triangles;
                         TextureRegion region = meshAttachment.getRegion();
                         texture = region.getTexture();

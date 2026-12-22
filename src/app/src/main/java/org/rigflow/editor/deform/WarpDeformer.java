@@ -33,6 +33,10 @@ public final class WarpDeformer {
     public final List<String> targetSlotNames = new ArrayList<>();
     public boolean enabled = true;
     public float mix = 1.0f;
+    /** Name of the bone that carries the lattice along, or null for a lattice that stays put in the world. */
+    public String anchorBone;
+    /** World matrix {@code {a, b, c, d, x, y}} of the anchor bone in the pose the lattice was laid out in. */
+    public float[] anchorRest;
 
     public WarpDeformer(String id, String name, String skeletonName, int cols, int rows,
             float restX, float restY, float restWidth, float restHeight) {
@@ -60,6 +64,16 @@ public final class WarpDeformer {
             }
         }
         return d;
+    }
+
+    /** Lets a bone carry the lattice; {@code restWorld} is the bone's {@code {a, b, c, d, x, y}} at rest. */
+    public void setAnchor(String bone, float[] restWorld) {
+        if (bone == null || restWorld == null || restWorld.length != 6
+                || Math.abs(restWorld[0] * restWorld[3] - restWorld[1] * restWorld[2]) < 1.0E-9f) {
+            throw new IllegalArgumentException("The anchor needs a bone and its invertible world matrix");
+        }
+        this.anchorBone = bone;
+        this.anchorRest = restWorld.clone();
     }
 
     public void resetToRest() {
@@ -244,6 +258,8 @@ public final class WarpDeformer {
         copy.targetSlotNames.addAll(this.targetSlotNames);
         copy.enabled = this.enabled;
         copy.mix = this.mix;
+        copy.anchorBone = this.anchorBone;
+        copy.anchorRest = this.anchorRest == null ? null : this.anchorRest.clone();
         return copy;
     }
 
@@ -310,7 +326,16 @@ public final class WarpDeformer {
             if (i > 0) sb.append(',');
             sb.append(d.controlPoints[i]);
         }
-        sb.append("]}");
+        sb.append(']');
+        if (d.anchorBone != null) {
+            sb.append(",\"anchorBone\":\"").append(escape(d.anchorBone)).append("\",\"anchorRest\":[");
+            for (int i = 0; i < d.anchorRest.length; i++) {
+                if (i > 0) sb.append(',');
+                sb.append(d.anchorRest[i]);
+            }
+            sb.append(']');
+        }
+        sb.append('}');
     }
 
     private static WarpDeformer parseObject(JsonValue obj) {
@@ -348,6 +373,10 @@ public final class WarpDeformer {
             for (JsonValue p = pts.child; p != null && i < d.controlPoints.length; p = p.next, i++) {
                 d.controlPoints[i] = p.asFloat();
             }
+        }
+        JsonValue rest = obj.get("anchorRest");
+        if (obj.has("anchorBone") && rest != null && rest.isArray()) {
+            d.setAnchor(obj.getString("anchorBone"), rest.asFloatArray());
         }
         return d;
     }

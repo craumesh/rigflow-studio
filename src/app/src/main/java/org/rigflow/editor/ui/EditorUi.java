@@ -640,7 +640,7 @@ public final class EditorUi {
                     if (editorPane.tabs.size > 1) {
                         PaneTabButton activeTab = editorPane.getActiveTab();
                         if (activeTab != null) {
-                            EditorView closingView = EditorView.findByName(activeTab.getName());
+                            EditorView closingView = ViewRegistry.findBuiltIn(activeTab.getName());
                             if (closingView == EditorView.weights
                                     && EditorGlobals.ui.weightsPanel.hasAttachment()
                                     && EditorGlobals.editor.selectionMgr.selectionBox == EditorGlobals.actions.weightsTool) {
@@ -741,6 +741,10 @@ public final class EditorUi {
 
     private void applyPaneLayout() {
         SplitSave splitSave = EditorGlobals.editor.animateMode ? EditorGlobals.editor.prefsPanes.panesAnimate : EditorGlobals.editor.prefsPanes.panesSetup;
+        if (splitSave != null) {
+            splitSave.removeMissingViews();
+            splitSave = splitSave.pruneEmpty() instanceof SplitSave known ? known : null;
+        }
         if (splitSave != null) {
             try {
                 splitSave.applyToSplit(this.editorSplitPane);

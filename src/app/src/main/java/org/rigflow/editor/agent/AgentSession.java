@@ -1,10 +1,12 @@
 package org.rigflow.editor.agent;
 
+import org.rigflow.editor.app.EditorGlobals;
 import org.rigflow.editor.autorig.DrivenKeyEngine;
 import org.rigflow.editor.model.AnimationModel;
 import org.rigflow.editor.model.BoneModel;
 import org.rigflow.editor.model.SkeletonModel;
 import org.rigflow.editor.project.Project;
+import org.rigflow.editor.project.io.ProjectIO;
 import org.rigflow.editor.project.io.ProjectSidecarStore;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -38,6 +40,10 @@ public final class AgentSession {
     public AgentSession(Path workspaceRoot) {
         this.workspaceRoot = (workspaceRoot != null ? workspaceRoot : Path.of(".")).toAbsolutePath().normalize();
         this.allowExternalPaths = false;
+        // Moving a slot to another bone copies models with the editor's ProjectIO, which only the GUI creates.
+        if (EditorGlobals.editor != null && EditorGlobals.editor.headlessFlag && EditorGlobals.editor.projectIO == null) {
+            EditorGlobals.editor.projectIO = new ProjectIO();
+        }
     }
 
     public synchronized Path workspaceRoot() {

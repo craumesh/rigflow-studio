@@ -18,12 +18,13 @@ import org.rigflow.editor.ui.theme.UiStyleNames;
 import org.rigflow.editor.ui.theme.UiTheme;
 import org.rigflow.editor.ui.widget.EditorScrollPane;
 import org.rigflow.editor.ui.widget.HoverCursorInputListener;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
  * Dockable Obsidian Studio panel providing VTuber/2.5D Puppet controls: 2D XY Joystick rig pad,
- * 16 standard parameters, 4-Corner Auto-Synthesis, Reflect L→R, Auto-Breath/Blink toggle,
+ * 16 standard parameters, Head Turn, 4-Corner Auto-Synthesis, Reflect L→R, Auto-Breath/Blink toggle,
  * and live Expression crossfades.
  */
 public final class PuppetStudioPanel extends Table {
@@ -33,8 +34,11 @@ public final class PuppetStudioPanel extends Table {
     private final TextButton autoBtn;
     private String joyParamX = "ParamAngleX";
     private String joyParamY = "ParamAngleY";
+    private HeadTurnRigBuilder.Settings headTurnSettings = HeadTurnRigBuilder.Settings.defaults();
     private boolean updating;
-    private final Runnable listener = this::rebuildParams;
+    private final List<PuppetParameter> shownParams = new ArrayList<>();
+    private final List<Runnable> rowRefreshers = new ArrayList<>();
+    private final Runnable listener = this::refreshParams;
 
     public PuppetStudioPanel() {
         super(EditorGlobals.skin);
@@ -98,7 +102,31 @@ public final class PuppetStudioPanel extends Table {
         tools.add(initBtn).padRight(2.0f);
         tools.add(synthBtn).padRight(2.0f);
         tools.add(reflectBtn);
-        this.add(tools).growX().padBottom(6.0f).row();
+        this.add(tools).growX().padBottom(2.0f).row();
+
+        Table headTurn = new Table();
+        headTurn.defaults().growX().uniformX().minWidth(0.0f).height(21.0f);
+        TextButton headTurnBtn = new TextButton("Head Turn", btnStyle);
+        headTurnBtn.addListener(new HoverCursorInputListener(EditorCursor.hand));
+        headTurnBtn.addListener(new ClickListener() {
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+                HeadTurnAction.run(headTurnSettings);
+            }
+        });
+        TextButton rangeBtn = new TextButton(headTurnRangeText(), btnStyle);
+        rangeBtn.addListener(new HoverCursorInputListener(EditorCursor.hand));
+        rangeBtn.addListener(new ClickListener() {
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+                headTurnSettings = headTurnSettings.equals(HeadTurnRigBuilder.Settings.wide())
+                        ? HeadTurnRigBuilder.Settings.defaults() : HeadTurnRigBuilder.Settings.wide();
+                rangeBtn.setText(headTurnRangeText());
+            }
+        });
+        headTurn.add(headTurnBtn).padRight(2.0f);
+        headTurn.add(rangeBtn);
+        this.add(headTurn).growX().padBottom(6.0f).row();
 
         this.joystick = new JoystickPadWidget();
         this.joystick.setListener((nx, ny) -> {
@@ -159,9 +187,28 @@ public final class PuppetStudioPanel extends Table {
         this.rebuildParams();
     }
 
+    /**
+     * Shows the current values. The rows are made again only when the parameters themselves changed: a slider that
+     * leaves the stage while it is dragged jumps to its end.
+     */
+    private void refreshParams() {
+        if (PuppetRigManager.allParameters().equals(this.shownParams)) {
+            this.rowRefreshers.forEach(Runnable::run);
+        } else {
+            this.rebuildParams();
+        }
+    }
+
+    private String headTurnRangeText() {
+        return "Range: " + Math.round(this.headTurnSettings.maxVisualDeg()) + " deg";
+    }
+
     private void rebuildParams() {
         this.paramTable.clearChildren();
         List<PuppetParameter> params = PuppetRigManager.allParameters();
+        this.shownParams.clear();
+        this.shownParams.addAll(params);
+        this.rowRefreshers.clear();
         if (params.isEmpty()) {
             Label empty = new Label("Click 'Init 16' to load the standard VTuber/puppet parameter rig.", EditorGlobals.skin);
             empty.setColor(MUTED_TEXT);
@@ -171,25 +218,28 @@ public final class PuppetStudioPanel extends Table {
         }
         UiTheme theme = UiTheme.current();
         for (PuppetParameter p : params) {
-            float cur = PuppetRigManager.getParameterValue(p.id());
             Label lbl = new Label(p.displayName(), EditorGlobals.skin);
             lbl.setColor(MUTED_TEXT);
             lbl.setEllipsis(true);
-            Label valLbl = new Label(String.format(Locale.ROOT, "%.2f", cur), EditorGlobals.skin);
+            Label valLbl = new Label("", EditorGlobals.skin);
             valLbl.setColor(theme.textPrimary);
 
             float step = Math.max(0.01f, (p.max() - p.min()) / 100.0f);
             Slider slider = new Slider(p.min(), p.max(), step, false, EditorGlobals.skin);
-            this.updating = true;
-            slider.setValue(cur);
-            this.updating = false;
+            Runnable refresher = () -> {
+                float cur = PuppetRigManager.getParameterValue(p.id());
+                this.updating = true;
+                slider.setValue(cur);
+                this.updating = false;
+                valLbl.setText(String.format(Locale.ROOT, "%.2f", cur));
+            };
+            refresher.run();
+            this.rowRefreshers.add(refresher);
             slider.addListener(new ChangeListener() {
                 @Override
                 public void changed(ChangeEvent event, Actor actor) {
                     if (updating) return;
-                    float next = slider.getValue();
-                    valLbl.setText(String.format(Locale.ROOT, "%.2f", next));
-                    PuppetRigManager.setParameterValue(p.id(), next);
+                    PuppetRigManager.setParameterValue(p.id(), slider.getValue());
                     applyToActiveSkeleton();
                 }
             });

@@ -6,7 +6,10 @@ import org.rigflow.editor.agent.AgentSession;
 import org.rigflow.editor.agent.AgentTool;
 import org.rigflow.editor.agent.AgentToolRegistry;
 import org.rigflow.editor.agent.AgentToolResult;
+import org.rigflow.editor.autorig.AutoRigTemplateEngine;
 import org.rigflow.editor.autorig.DrivenKeyEngine;
+import org.rigflow.editor.deform.WarpDeformer;
+import org.rigflow.editor.deform.WarpDeformerManager;
 import org.rigflow.editor.hotkey.HotkeyCategory;
 import org.rigflow.editor.live.AnimationStateMachine;
 import org.rigflow.editor.model.BoneModel;
@@ -23,13 +26,23 @@ import org.rigflow.editor.ui.pane.WorkspaceViewDescriptor;
 import org.rigflow.test.TestFixtures;
 import org.rigflow.runtime.RigFlowRuntimeFacade;
 import org.rigflow.test.Test;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static org.rigflow.test.Assert.*;
 
@@ -261,6 +274,101 @@ public class PluginRuntimeSdkAndI18nTest {
         assertTrue("runtime_sdk function defined", text.contains("runtime_sdk()"));
         assertTrue("rigflow-runtime.jar packaged", text.contains("rigflow-runtime.jar"));
         assertTrue("runtime-sdk case target present", text.contains("runtime-sdk)"));
+    }
+
+    @Test(timeout = 60000)
+    public void theRuntimeSdkWorksWithoutTheEditor() throws Exception {
+        try (RuntimeSdkLoader sdk = new RuntimeSdkLoader()) {
+            assertThrows("the runtime SDK has no EditorGlobals", ClassNotFoundException.class,
+                    () -> sdk.loadClass("org.rigflow.editor.app.EditorGlobals"));
+            Class<?> calls = sdk.loadClass(RuntimeSdkCalls.class.getName());
+            assertTrue("the calls are made inside the runtime SDK", calls != RuntimeSdkCalls.class && calls.getClassLoader() == sdk);
+            List<?> problems = (List<?>) calls.getMethod("problems").invoke(null);
+            assertTrue("in the runtime SDK: " + problems, problems.isEmpty());
+        }
+    }
+
+    /**
+     * Sees the JDK, the libGDX core, and the classes that runtime_sdk() in build.sh puts into rigflow-runtime.jar,
+     * taken from the class path of the tests. {@link RuntimeSdkCalls} is the only other class.
+     */
+    private static final class RuntimeSdkLoader extends URLClassLoader {
+        private final List<String> packages;
+        private final List<String> classes;
+
+        RuntimeSdkLoader() throws IOException {
+            super(new URL[] { gdxCore().toUri().toURL() }, ClassLoader.getPlatformClassLoader());
+            String script = Files.readString(Path.of("build.sh"), StandardCharsets.UTF_8);
+            String body = script.substring(script.indexOf("\nruntime_sdk() {"));
+            this.packages = listed(body, "pkg");
+            this.classes = listed(body, "extra_cls");
+        }
+
+        private static Path gdxCore() throws IOException {
+            try (Stream<Path> jars = Files.list(Path.of("libs/gdx"))) {
+                return jars.filter(p -> p.getFileName().toString().matches("gdx-[0-9][0-9.]*\\.jar")).sorted().findFirst()
+                        .orElseThrow(() -> new AssertionError("no libGDX core in libs/gdx"));
+            }
+        }
+
+        /** The words of {@code for <variable> in ...; do}. */
+        private static List<String> listed(String body, String variable) {
+            Matcher loop = Pattern.compile("for " + variable + " in ([^;]*); do").matcher(body);
+            assertTrue("runtime_sdk() has a list of " + variable, loop.find());
+            List<String> words = Arrays.stream(loop.group(1).split("[\\s\\\\]+")).filter(w -> !w.isEmpty()).toList();
+            assertTrue("entries of " + variable + ": " + words, !words.isEmpty() && words.stream().allMatch(w -> w.startsWith("org/rigflow/")));
+            return words;
+        }
+
+        @Override
+        protected Class<?> findClass(String name) throws ClassNotFoundException {
+            if (!name.startsWith("org.rigflow.")) return super.findClass(name);
+            String file = name.replace('.', '/') + ".class";
+            if (!name.equals(RuntimeSdkCalls.class.getName()) && !this.classes.contains(file)
+                    && this.packages.stream().noneMatch(p -> file.startsWith(p + "/"))) throw new ClassNotFoundException(name);
+            try (InputStream in = PluginRuntimeSdkAndI18nTest.class.getClassLoader().getResourceAsStream(file)) {
+                if (in == null) throw new ClassNotFoundException(name);
+                byte[] bytes = in.readAllBytes();
+                return this.defineClass(name, bytes, 0, bytes.length);
+            } catch (IOException e) {
+                throw new ClassNotFoundException(name, e);
+            }
+        }
+    }
+
+    /** What an app with only rigflow-runtime.jar calls. Loaded by {@link RuntimeSdkLoader}, so it must not use the tests. */
+    public static final class RuntimeSdkCalls {
+        public static List<String> problems() {
+            List<String> problems = new ArrayList<>();
+            Map<String, Integer> bones = Map.of("HUMANOID_GAME_2D", 18, "VTUBER_BUST_25D", 13, "VTUBER_FULL_BODY", 18,
+                    "CHIBI_SPRITE", 7, "QUADRUPED", 10);
+            try {
+                for (AutoRigTemplateEngine.Template template : AutoRigTemplateEngine.Template.values()) {
+                    try {
+                        SkeletonModel sk = new SkeletonModel();
+                        sk.name = "sdk";
+                        AutoRigTemplateEngine.applyTemplate(sk, template, 450.0f, true, true);
+                        if (!Integer.valueOf(sk.bones.size).equals(bones.get(template.name()))) {
+                            problems.add(template + " has " + sk.bones.size + " bones, not " + bones.get(template.name()));
+                        }
+                    } catch (Throwable e) {
+                        problems.add(template + ": " + e);
+                    }
+                }
+            } catch (Throwable e) {
+                problems.add("templates: " + e);
+            }
+            try {
+                WarpDeformer warp = new WarpDeformer("sdk_warp", "warp", "sdk", 2, 2, 0, 0, 100, 100);
+                warp.anchorBone = "gone";
+                WarpDeformerManager.addOrUpdate(warp);
+                float[] motion = WarpDeformerManager.anchorMotion(warp, name -> null);
+                if (motion != null) problems.add("motion of a missing anchor bone: " + Arrays.toString(motion));
+            } catch (Throwable e) {
+                problems.add("missing anchor bone: " + e);
+            }
+            return problems;
+        }
     }
 
     private static void assertUniqueLeafKeys(String section, JsonValue node, Set<String> seen) {

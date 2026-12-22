@@ -107,15 +107,20 @@ public final class McpJsonRpcServer {
 
     private String handleResourceRead(String idJson, JsonValue params) {
         String uri = params != null ? params.getString("uri", "") : "";
-        String content = switch (uri) {
-            case "rigflow://project/state" -> this.session.inspectStateJson();
-            case "rigflow://rig/validation" -> {
-                List<RigIssue> issues = RigValidator.validate(this.session.ensureActiveSkeleton(null));
-                yield "{\"issueCount\":" + issues.size() + "}";
-            }
-            case "rigflow://tools/catalog" -> AgentToolRegistry.exportMcpToolsListJson();
-            default -> null;
-        };
+        String content;
+        try {
+            content = AgentToolRegistry.onModelThread(() -> switch (uri) {
+                case "rigflow://project/state" -> this.session.inspectStateJson();
+                case "rigflow://rig/validation" -> {
+                    List<RigIssue> issues = RigValidator.validate(this.session.ensureActiveSkeleton(null));
+                    yield "{\"issueCount\":" + issues.size() + "}";
+                }
+                case "rigflow://tools/catalog" -> AgentToolRegistry.exportMcpToolsListJson();
+                default -> null;
+            });
+        } catch (Exception ex) {
+            return errorResponse(idJson, -32603, "Internal error: " + ex.getMessage());
+        }
         if (content == null) {
             return errorResponse(idJson, -32002, "Resource not found: " + uri);
         }

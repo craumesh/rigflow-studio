@@ -92,7 +92,7 @@ public class AutonomousE2ePipelineAndPerfTest {
 
                 String listResp = mcp.handleMessage("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\",\"params\":{}}");
                 JsonValue listJson = new JsonReader().parse(listResp);
-                assertEquals("MCP lists all 42 tools", 42, listJson.get("result").get("tools").size);
+                assertEquals("MCP lists all 43 tools", 43, listJson.get("result").get("tools").size);
 
                 callToolOk(mcp, 3, "project.create", "{\"name\":\"Rehearsal24\",\"fps\":60}");
                 callToolOk(mcp, 4, "import.psd_or_kra", "{\"path\":\"character_24.psd\",\"imagesDir\":\"layers\"}");
@@ -227,7 +227,7 @@ public class AutonomousE2ePipelineAndPerfTest {
     public void llmGuideCoversAll42ToolsAndExportCapabilities() throws Exception {
         String doc = Files.readString(Path.of("docs/LLM-AUTOMATION-GUIDE.md"), StandardCharsets.UTF_8);
         var tools = AgentToolRegistry.all();
-        assertEquals("42 registered tools", 42, tools.size());
+        assertEquals("43 registered tools", 43, tools.size());
         for (AgentTool t : tools) {
             assertTrue("guide missing tool: " + t.name(), doc.contains(t.name()));
         }

@@ -1,8 +1,8 @@
 # RigFlow Studio `v1.0.0` LLM & MCP Automation Guide / 자동화 가이드
 
-RigFlow Studio includes a built-in headless automation engine with **42 structured agent tools**, a **JSON-RPC 2.0 MCP server** (stdio and loopback-only HTTP/1.1), a **declarative workflow recipe runner**, a **pure Java2D rich preview renderer**, **native animated WebP (`webp_anim`, VP8X/ANIM/ANMF/VP8L)** export, **cross-engine runtime exporters** (`unity`, `godot`, `web`), and a **pluggable AI inference SPI**.
+RigFlow Studio includes a built-in headless automation engine with **43 structured agent tools**, a **JSON-RPC 2.0 MCP server** (stdio and loopback-only HTTP/1.1), a **declarative workflow recipe runner**, a **pure Java2D rich preview renderer**, **native animated WebP (`webp_anim`, VP8X/ANIM/ANMF/VP8L)** export, **cross-engine runtime exporters** (`unity`, `godot`, `web`), and a **pluggable AI inference SPI**.
 
-RigFlow Studio는 GUI 창이나 OpenGL 컨텍스트 없이도 LLM이 2D/2.5D 리깅 전체 공정을 자동 실행하고 PNG 미리보기로 결과를 검증할 수 있도록 **42개 에이전트 도구**, **JSON-RPC 2.0 MCP 서버**, **워크플로 레시피 러너**, **Java2D 미리보기 렌더러**, **애니메이션 WebP(`webp_anim`)**, **Unity/Godot/Web 런타임 내보내기**, **AI 추론 SPI**를 내장합니다.
+RigFlow Studio는 GUI 창이나 OpenGL 컨텍스트 없이도 LLM이 2D/2.5D 리깅 전체 공정을 자동 실행하고 PNG 미리보기로 결과를 검증할 수 있도록 **43개 에이전트 도구**, **JSON-RPC 2.0 MCP 서버**, **워크플로 레시피 러너**, **Java2D 미리보기 렌더러**, **애니메이션 WebP(`webp_anim`)**, **Unity/Godot/Web 런타임 내보내기**, **AI 추론 SPI**를 내장합니다.
 
 ---
 
@@ -66,12 +66,13 @@ java -XX:+UseCompactObjectHeaders -jar /path/to/rigflow-launcher.jar --mcp-http 
 
 - Health check: `GET http://127.0.0.1:8765/health`
 - JSON-RPC 2.0 endpoint: `POST http://127.0.0.1:8765/mcp`
+- The server that the editor window starts (*Start MCP*) runs each built-in tool on the editor's main thread: calls and edits take turns, and the window waits for a long call such as an animated WebP export.
 
 > **Security / 보안**: `AgentSession` enforces workspace sandboxing and rejects path traversal (`..`). Loopback HTTP MCP stays stopped by default in the desktop UI. All executions are recorded in the runtime session Audit Log.
 
 ---
 
-## 3. Complete Tool Reference (42 Tools) / 전체 42개 도구 목록
+## 3. Complete Tool Reference (43 Tools) / 전체 43개 도구 목록
 
 ### Project, Session & Visual Verification (7)
 | Tool | Read-only | Purpose |
@@ -96,7 +97,7 @@ java -XX:+UseCompactObjectHeaders -jar /path/to/rigflow-launcher.jar --mcp-http 
 | Tool | Read-only | Purpose |
 | --- | :---: | --- |
 | `mesh.generate_smart_mesh` | No | Convert a PNG/slot image into a Delaunay-triangulated smart mesh using alpha boundary tracing. |
-| `rig.apply_template` | No | Apply a parametric rig template (`HUMANOID_GAME_2D`, `VTUBER_BUST_25D`, `VTUBER_FULL_BODY`, `CHIBI_SPRITE`, `QUADRUPED`) with KO/EN slot auto-binding. |
+| `rig.apply_template` | No | Apply a parametric rig template (`HUMANOID_GAME_2D`, `VTUBER_BUST_25D`, `VTUBER_FULL_BODY`, `CHIBI_SPRITE`, `QUADRUPED`) with KO/EN slot auto-binding. Slots attach to bones with the art kept in place; `VTUBER_BUST_25D` fits its bones to the face art when there is any, instead of using `height`. |
 | `bone.upsert` | No | Create or update a bone transform and parent link. |
 | `bone.delete` | No | Delete a named non-root bone from the active skeleton. |
 | `slot.upsert` | No | Create or update a slot binding and visibility. |
@@ -109,11 +110,12 @@ java -XX:+UseCompactObjectHeaders -jar /path/to/rigflow-launcher.jar --mcp-http 
 | `physics.add_spring_chain` | No | Attach a 2D spring physics preset (`HAIR_SILKY`, `HAIR_BOUNCY`, `RIBBON_CAPE`, `SOFT_JIGGLE`, `TAIL_HEAVY`, `EARS_SPRINGY`) to bones. |
 | `physics.bake_to_animation` | No | Bake active spring physics simulation into simplified animation keyframes. |
 
-### VTuber / 2.5D Puppet & Tracking (4)
+### VTuber / 2.5D Puppet & Tracking (5)
 | Tool | Read-only | Purpose |
 | --- | :---: | --- |
 | `puppet.init_vtuber_params` | No | Initialize the 16 standard VTuber/2.5D puppet parameters. |
 | `puppet.bind_keyforms` | No | Create a 1D parameter binding with min/mid/max keyform poses and synthesize corners if 2D. |
+| `puppet.build_head_turn` | No | Turn front-view head art into a 2.5D head: one warp deformer per part, with 5x5 keyforms on `ParamAngleX/Y` and a tilt of the head bone on `ParamAngleZ`. Mesh weights tie the top of the neck to the head bone; a neck with weights of its own keeps them. Parts are found by slot/folder names (KO/EN) and position; guesses are listed in `warnings`. Args: `maxVisualDeg` (default 30, 1-45), `depth` (default 1, 0-1.5), `perspective` (default 0.12, 0-0.5), `roles` (slot name to `face`/`nose`/`mouth`/`eye`/`brow`/`ear`/`hair_front`/`hair_side`/`hair_back`/`neck`/`ornament`/`none`). Returns `headBone`, `headBoneCreated`, `slotsMoved`, `meshesMade`, `parts`. Setup mode only; calling it again rebuilds the rig. The head turn is not yet included in JSON, binary, Inochi2D or glTF exports: they show the front view. `project.undo` takes back the warps and keyforms, not the bones and meshes made for them. |
 | `puppet.set_params_and_expression` | No | Set puppet parameter value(s) and optionally evaluate onto the active skeleton. |
 | `tracking.simulate_input` | No | Inject a simulated MediaPipe/ARKit JSON tracking frame into `LiveStudioPanel.receiver()`. |
 

@@ -14,6 +14,8 @@ import org.rigflow.editor.model.AttachmentModel;
 import org.rigflow.editor.model.MeshAttachmentModel;
 import org.rigflow.editor.model.SkeletonModel;
 import org.rigflow.editor.model.SlotModel;
+import org.rigflow.editor.puppet.ParameterBinding;
+import org.rigflow.editor.puppet.PuppetRigManager;
 import org.rigflow.editor.ui.theme.UiStyleNames;
 import org.rigflow.editor.ui.theme.UiTheme;
 import org.rigflow.editor.ui.widget.EditorScrollPane;
@@ -192,6 +194,10 @@ public final class WarpDeformerStudioPanel extends Table {
             subBtn.addListener(new ClickListener() {
                 @Override
                 public void clicked(InputEvent event, float x, float y) {
+                    if (PuppetRigManager.isGenerated(ParameterBinding.TargetKind.WARP_DEFORMER, d.id)) {
+                        EditorGlobals.ui.showToast("Head Turn made this lattice; its keyforms fit only this size.");
+                        return;
+                    }
                     d.subdivide(Math.min(8, d.cols + 1), Math.min(8, d.rows + 1));
                     WarpDeformerManager.addOrUpdate(d);
                 }

@@ -6,6 +6,7 @@ import org.rigflow.editor.app.EditorGlobals;
 import org.rigflow.editor.model.AttachmentModel;
 import org.rigflow.editor.model.BoneModel;
 import org.rigflow.editor.model.SlotModel;
+import org.rigflow.editor.puppet.RigNameLink;
 import org.rigflow.editor.ui.widget.EditorCheckBox;
 import org.rigflow.editor.undo.UndoManager;
 
@@ -66,12 +67,15 @@ public final class RenameBoneDialog extends NameInputDialog {
 
     @Override
     protected void applyName(String newName) {
+        String oldName = this.boneModel.name;
         this.boneModel.name = newName;
+        RigNameLink.follow(this.boneModel, oldName);
         if (this.renameSlotCheckBox != null) {
             renameSlotChecked = this.renameSlotCheckBox.isChecked();
             if (this.renameSlotCheckBox.isChecked()) {
                 UndoManager.record(this.matchingSlot);
                 this.matchingSlot.name = newName;
+                RigNameLink.follow(this.matchingSlot, oldName);
             }
         }
         if (this.renameAttachmentCheckBox != null) {

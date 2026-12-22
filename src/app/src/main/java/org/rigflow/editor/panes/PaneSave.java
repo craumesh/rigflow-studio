@@ -4,9 +4,12 @@ import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.ui.Button;
 import com.badlogic.gdx.scenes.scene2d.ui.ButtonGroup;
 import com.badlogic.gdx.utils.Array;
+import org.rigflow.editor.app.EditorGlobals;
 import org.rigflow.editor.ui.pane.EditorPane;
 import org.rigflow.editor.ui.pane.EditorView;
 import org.rigflow.editor.ui.pane.PaneTabButton;
+import org.rigflow.editor.ui.pane.ViewRegistry;
+import org.rigflow.editor.ui.pane.WorkspaceViewDescriptor;
 
 public class PaneSave {
     int selected;
@@ -50,7 +53,8 @@ public class PaneSave {
         int tabCount = this.contents.size;
         for (int j = 0; j < tabCount; ++j) {
             String tabName = this.contents.get(j);
-            Actor actor = EditorView.findByName(tabName).actor;
+            WorkspaceViewDescriptor dynamicView = ViewRegistry.findDynamicView(tabName);
+            Actor actor = dynamicView != null ? ViewRegistry.dynamicActor(dynamicView) : EditorView.findByName(tabName).actor;
             if (actor == null) {
                 throw new RuntimeException("Tab not found: " + tabName);
             }
@@ -63,6 +67,15 @@ public class PaneSave {
 
     public final PaneSave pruneEmpty() {
         return this.contents.notEmpty() ? this : null;
+    }
+
+    /** Takes out the tabs of views that do not exist, such as those of a plugin that is not loaded (yet). */
+    final void removeMissingViews() {
+        for (int j = this.contents.size - 1; j >= 0; --j) {
+            if (ViewRegistry.exists(this.contents.get(j))) continue;
+            EditorGlobals.logWarning("View not found, its tab is closed: " + this.contents.removeIndex(j));
+            if (this.selected > j || this.selected == this.contents.size && j > 0) this.selected--;
+        }
     }
 }
 

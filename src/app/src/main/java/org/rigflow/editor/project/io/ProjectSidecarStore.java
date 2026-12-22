@@ -23,9 +23,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * Companion sidecar persistence (<project>.sidecar.json), per-project isolation,
@@ -42,7 +42,7 @@ public final class ProjectSidecarStore {
     public record SidecarUndoEntry(String label, String beforeJson, String afterJson) {}
 
     private static final int MAX_UNDO_DEPTH = 64;
-    private static final Map<Project, String> PROJECT_SNAPSHOTS = new IdentityHashMap<>();
+    private static final Map<Project, String> PROJECT_SNAPSHOTS = new WeakHashMap<>(); // projects compare by identity
     private static final Deque<SidecarUndoEntry> UNDO_STACK = new ArrayDeque<>();
     private static final Deque<SidecarUndoEntry> REDO_STACK = new ArrayDeque<>();
     private static Project activeProject;
@@ -151,6 +151,7 @@ public final class ProjectSidecarStore {
                     root.get("lipsync").toJson(com.badlogic.gdx.utils.JsonWriter.OutputType.json));
             MotionStudioPanel.setMouthCues(cues);
         }
+        PuppetRigManager.evaluateGeneratedWarps();
     }
 
     /** Returns true when current static sidecar state belongs to {@code project}. */
@@ -164,12 +165,30 @@ public final class ProjectSidecarStore {
         return EditorGlobals.editor != null && EditorGlobals.editor.project == project;
     }
 
-    /** Writes <project>.sidecar.json ONLY when {@code project} owns the active sidecar data. */
+    /** Makes the static sidecar state that of {@code project}. Does nothing when it already is. */
+    public static synchronized void claimFor(Project project) {
+        if (!isSidecarOwnedBy(project)) {
+            activateProject(project);
+        }
+    }
+
+    /**
+     * Writes <project>.sidecar.json with the sidecar data of {@code project}: the active data, or what was set aside
+     * when another project took over.
+     */
     public static synchronized boolean saveSidecarFor(Project project, FileHandle projectFile) throws IOException {
-        if (project == null || projectFile == null || !isSidecarOwnedBy(project) || !hasActiveSidecarData()) {
+        if (project == null || projectFile == null) {
             return false;
         }
-        return saveSidecarFor(projectFile);
+        if (isSidecarOwnedBy(project)) {
+            return saveSidecarFor(projectFile);
+        }
+        String setAside = PROJECT_SNAPSHOTS.get(project);
+        if (setAside == null) {
+            return false;
+        }
+        writeSidecar(projectFile, setAside);
+        return true;
     }
 
     /** Loads <project>.sidecar.json if present alongside the project file and binds ownership to {@code project}. */
@@ -182,7 +201,7 @@ public final class ProjectSidecarStore {
             return false;
         }
         if (project != null) {
-            activeProject = project;
+            activateProject(project); // sets the data of the project that was active aside
         }
         return loadSidecarFor(projectFile);
     }
@@ -192,12 +211,16 @@ public final class ProjectSidecarStore {
         if (projectFile == null || !hasActiveSidecarData()) {
             return false;
         }
+        writeSidecar(projectFile, captureCurrentJson());
+        return true;
+    }
+
+    private static void writeSidecar(FileHandle projectFile, String json) throws IOException {
         Path target = sidecarFileFor(projectFile).file().toPath();
         if (target.getParent() != null) {
             Files.createDirectories(target.getParent());
         }
-        Files.writeString(target, captureCurrentJson(), StandardCharsets.UTF_8);
-        return true;
+        Files.writeString(target, json, StandardCharsets.UTF_8);
     }
 
     /** Loads <project>.sidecar.json if present alongside the project file. */

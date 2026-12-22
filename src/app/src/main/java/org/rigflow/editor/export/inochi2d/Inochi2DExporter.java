@@ -1,12 +1,15 @@
 package org.rigflow.editor.export.inochi2d;
 
+import org.rigflow.editor.app.EditorGlobals;
 import org.rigflow.editor.model.AttachmentModel;
+import org.rigflow.editor.model.BoneWorldMatrix;
 import org.rigflow.editor.model.MeshAttachmentModel;
 import org.rigflow.editor.model.RegionAttachmentModel;
 import org.rigflow.editor.model.SkeletonModel;
 import org.rigflow.editor.model.SlotModel;
 import org.rigflow.editor.physics.SpringPhysicsConfig;
 import org.rigflow.editor.physics.SpringPhysicsManager;
+import org.rigflow.editor.puppet.HeadTurnRigBuilder;
 import org.rigflow.editor.puppet.KeyformPose;
 import org.rigflow.editor.puppet.ParameterBinding;
 import org.rigflow.editor.puppet.PuppetParameter;
@@ -27,6 +30,10 @@ import java.util.Map;
  * Clean-room exporter for the open BSD-2-Clause Inochi2D puppet formats (.inx JSON and .inp container).
  * Maps RigFlow skeletons into Inochi2D Node/Part trees, spring physics configs into SimplePhysics nodes,
  * puppet parameters & keyform bindings into param[].bindings, and deduplicated slot PNGs into TEX_SECT.
+ *
+ * <p>Inochi2D's y axis points down and RigFlow's points up, so y positions, y offsets, and rotations change
+ * sign. Parts are written flat under the root node in the setup pose: the node holds the part's center and the
+ * mesh holds the bone's rotation, scale, and shear.
  */
 public final class Inochi2DExporter {
     public static final byte[] MAGIC_TRNSRTS = "TRNSRTS\0".getBytes(StandardCharsets.US_ASCII);
@@ -86,6 +93,7 @@ public final class Inochi2DExporter {
                 .append(",\"transform\":{\"trans\":[0.0,0.0,0.0],\"rot\":[0.0,0.0,0.0],\"scale\":[1.0,1.0]}")
                 .append(",\"lockToRoot\":false,\"children\":[");
 
+        BoneWorldMatrix world = new BoneWorldMatrix(BoneWorldMatrix.Pose.SETUP);
         int uuid = 2;
         boolean firstChild = true;
         if (skeleton != null && skeleton.slots != null) {
@@ -99,22 +107,21 @@ public final class Inochi2DExporter {
                 if (slot.bone != null && slot.bone.name != null) targetNameToUuid.putIfAbsent(slot.bone.name, nodeUuid);
 
                 AttachmentModel att = slot.activeAttachment != null ? slot.activeAttachment : slot.animateAttachment;
-                float tx = slot.bone != null ? slot.bone.setupX : 0.0f;
-                float ty = slot.bone != null ? slot.bone.setupY : 0.0f;
-                float hw = 50.0f;
-                float hh = 50.0f;
+                PartMesh part;
                 String imgPath = null;
                 if (att instanceof RegionAttachmentModel r) {
-                    hw = Math.max(1.0f, r.width) * 0.5f;
-                    hh = Math.max(1.0f, r.height) * 0.5f;
-                    tx += r.x;
-                    ty += r.y;
+                    part = PartMesh.quad(world.regionCorners(slot, r));
                     imgPath = r.imagePath;
                 } else if (att instanceof MeshAttachmentModel m) {
-                    hw = Math.max(1.0f, m.width) * 0.5f;
-                    hh = Math.max(1.0f, m.height) * 0.5f;
+                    part = isTriangulated(m)
+                            ? new PartMesh(world.meshVertices(slot, m), m.regionUvs.toArray(), m.triangles.toArray())
+                            : PartMesh.quad(boneQuad(world, slot, m.width, m.height));
                     imgPath = m.imagePath;
+                } else {
+                    part = PartMesh.quad(boneQuad(world, slot, 100.0f, 100.0f));
                 }
+                float cx = part.centerX();
+                float cy = part.centerY();
                 int texIdx = (imgPath != null && pathToTexIdx.containsKey(imgPath))
                         ? pathToTexIdx.get(imgPath)
                         : si;
@@ -122,14 +129,14 @@ public final class Inochi2DExporter {
                         .append(",\"name\":\"").append(esc(slot.name == null ? "part_" + si : slot.name))
                         .append("\",\"type\":\"Part\",\"enabled\":").append(slot.visible)
                         .append(",\"zsort\":").append(-si * 0.01f)
-                        .append(",\"transform\":{\"trans\":[").append(tx).append(',').append(ty)
+                        .append(",\"transform\":{\"trans\":[").append(cx).append(',').append(-cy)
                         .append(",0.0],\"rot\":[0.0,0.0,0.0],\"scale\":[1.0,1.0]}")
                         .append(",\"lockToRoot\":false,\"textures\":[").append(texIdx).append(",-1,-1]")
                         .append(",\"blend_mode\":\"Normal\",\"opacity\":1.0")
-                        .append(",\"mesh\":{\"verts\":[").append(-hw).append(',').append(-hh).append(',')
-                        .append(hw).append(',').append(-hh).append(',').append(hw).append(',').append(hh).append(',')
-                        .append(-hw).append(',').append(hh)
-                        .append("],\"uvs\":[0,0,1,0,1,1,0,1],\"indices\":[0,1,2,2,3,0],\"origin\":[0,0]}}");
+                        .append(",\"mesh\":{\"verts\":[").append(joinFloats(part.localVerts(cx, cy)))
+                        .append("],\"uvs\":[").append(joinFloats(part.uvs()))
+                        .append("],\"indices\":[").append(joinIndices(part.indices()))
+                        .append("],\"origin\":[0,0]}}");
             }
         }
 
@@ -154,7 +161,12 @@ public final class Inochi2DExporter {
         sb.append("]}");
 
         // Parameters with real Inochi2D bindings translated from PuppetRigManager.allBindings()
-        List<ParameterBinding> allBindings = PuppetRigManager.allBindings();
+        // A head turn moves many parts by warps and a bone, neither of which has a node here. Its tilt alone would land on
+        // one of the parts or on the whole puppet.
+        List<ParameterBinding> allBindings = new ArrayList<>(PuppetRigManager.allBindings());
+        if (allBindings.removeIf(b -> HeadTurnRigBuilder.GENERATOR.equals(b.generator))) {
+            EditorGlobals.logWarning("Inochi2D export: the head turn is not included, the head stays in the front view.");
+        }
         sb.append(",\"param\":[");
         List<PuppetParameter> params = PuppetRigManager.allParameters();
         for (int i = 0; i < params.size(); i++) {
@@ -163,6 +175,9 @@ public final class Inochi2DExporter {
             List<String> bindingJson = new ArrayList<>();
             for (ParameterBinding b : allBindings) {
                 if (b.paramIds.contains(p.id())) {
+                    if (b.targetKind == ParameterBinding.TargetKind.WARP_DEFORMER && !targetNameToUuid.containsKey(b.targetId)) {
+                        continue; // targets a deformer id, which has no node here: an empty deform on the root node says nothing
+                    }
                     int nodeUuid = targetNameToUuid.getOrDefault(b.targetId, 1);
                     serializeBindingsForParam(b, nodeUuid, bindingJson);
                 }
@@ -195,8 +210,8 @@ public final class Inochi2DExporter {
             idx[0] = k;
             KeyformPose pose = b.getKeyform(idx);
             tx[k] = pose.dx();
-            ty[k] = pose.dy();
-            rz[k] = (float) Math.toRadians(pose.dRotation());
+            ty[k] = -pose.dy();
+            rz[k] = (float) -Math.toRadians(pose.dRotation());
             sx[k] = pose.dScaleX();
             sy[k] = pose.dScaleY();
             set[k] = true;
@@ -232,6 +247,69 @@ public final class Inochi2DExporter {
         for (int i = 0; i < arr.length; i++) {
             if (i > 0) sb.append(',');
             sb.append(arr[i]);
+        }
+        return sb.toString();
+    }
+
+    /** World vertices (y up) with texture coordinates (v = 0 at the top of the image) and triangle indices. */
+    private record PartMesh(float[] worldVerts, float[] uvs, short[] indices) {
+        /** Corners in {@link BoneWorldMatrix#regionCorners} order, written from the top left corner. */
+        static PartMesh quad(float[] c) {
+            return new PartMesh(
+                    new float[] { c[6], c[7], c[4], c[5], c[2], c[3], c[0], c[1] },
+                    new float[] { 0, 0, 1, 0, 1, 1, 0, 1 },
+                    new short[] { 0, 1, 2, 2, 3, 0 });
+        }
+
+        float centerX() {
+            return this.center(0);
+        }
+
+        float centerY() {
+            return this.center(1);
+        }
+
+        private float center(int axis) {
+            float min = Float.POSITIVE_INFINITY;
+            float max = Float.NEGATIVE_INFINITY;
+            for (int i = axis; i < this.worldVerts.length; i += 2) {
+                min = Math.min(min, this.worldVerts[i]);
+                max = Math.max(max, this.worldVerts[i]);
+            }
+            return (min + max) * 0.5f;
+        }
+
+        /** Vertices relative to the node, y down. */
+        float[] localVerts(float cx, float cy) {
+            float[] local = new float[this.worldVerts.length];
+            for (int i = 0; i < local.length; i += 2) {
+                local[i] = this.worldVerts[i] - cx;
+                local[i + 1] = cy - this.worldVerts[i + 1];
+            }
+            return local;
+        }
+    }
+
+    private static boolean isTriangulated(MeshAttachmentModel m) {
+        return m.vertices != null && m.vertices.size >= 6
+                && m.regionUvs != null && m.regionUvs.size == m.vertices.size
+                && m.triangles != null && m.triangles.size >= 3;
+    }
+
+    /** A rectangle of the given size centered on the slot's bone, for slots without usable geometry. */
+    private static float[] boneQuad(BoneWorldMatrix world, SlotModel slot, float width, float height) {
+        float hw = Math.max(1.0f, width) * 0.5f;
+        float hh = Math.max(1.0f, height) * 0.5f;
+        float[] corners = { -hw, -hh, hw, -hh, hw, hh, -hw, hh };
+        BoneWorldMatrix.transform(world.of(slot.bone), corners);
+        return corners;
+    }
+
+    private static String joinIndices(short[] arr) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < arr.length; i++) {
+            if (i > 0) sb.append(',');
+            sb.append(arr[i] & 0xFFFF);
         }
         return sb.toString();
     }

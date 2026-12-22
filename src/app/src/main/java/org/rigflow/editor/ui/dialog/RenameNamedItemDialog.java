@@ -11,6 +11,7 @@ import org.rigflow.editor.model.SkeletonModel;
 import org.rigflow.editor.model.SkinModel;
 import org.rigflow.editor.model.TransformConstraintModel;
 import org.rigflow.editor.project.ProjectActions;
+import org.rigflow.editor.puppet.RigNameLink;
 import java.util.function.Consumer;
 
 /**
@@ -136,7 +137,9 @@ public final class RenameNamedItemDialog extends NameInputDialog {
             null,
             EditorGlobals.localize("A skeleton with this name already exists.\nPlease enter a unique skeleton name."),
             name -> {
+                String oldName = skeleton.name;
                 skeleton.name = name;
+                RigNameLink.follow(skeleton, oldName);
                 EditorGlobals.tree.rebuildSkeletonTree(skeleton);
                 EditorGlobals.ui.updateToolbar();
             }
