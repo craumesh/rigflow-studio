@@ -5,6 +5,7 @@ import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import org.rigflow.editor.app.EditorGlobals;
 import org.rigflow.editor.compositing.SlotCompositingManager;
+import org.rigflow.editor.deform.WarpAnchors;
 import org.rigflow.editor.deform.WarpDeformerManager;
 import org.rigflow.editor.lipsync.MouthCue;
 import org.rigflow.editor.lipsync.RhubarbLipSyncImporter;
@@ -152,7 +153,15 @@ public final class ProjectSidecarStore {
                     root.get("lipsync").toJson(com.badlogic.gdx.utils.JsonWriter.OutputType.json));
             MotionStudioPanel.setMouthCues(cues);
         }
+        if (activeProject != null) {
+            WarpAnchors.resolve(activeProject.skeletons);
+        }
         PuppetRigManager.evaluateGeneratedWarps();
+    }
+
+    /** The project that the current static sidecar state was last made that of, or null. */
+    static synchronized Project activeProject() {
+        return activeProject;
     }
 
     /** Returns true when current static sidecar state belongs to {@code project}. */

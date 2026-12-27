@@ -588,7 +588,9 @@ runtime_sdk() {
   for extra_cls in \
     org/rigflow/editor/ui/tooltip/TooltipProvider.class \
     org/rigflow/editor/preview/PreviewAnimationState.class \
-    org/rigflow/editor/properties/slot/SlotDarkColorSource.class; do
+    org/rigflow/editor/properties/slot/SlotDarkColorSource.class \
+    org/rigflow/editor/action/DeferredAction.class \
+    'org/rigflow/editor/action/DeferredAction$1.class'; do
     if [ -f "$src_classes/$extra_cls" ]; then
       mkdir -p "$stage/$(dirname "$extra_cls")"
       cp "$src_classes/$extra_cls" "$stage/$extra_cls"

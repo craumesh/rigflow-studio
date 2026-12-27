@@ -4,6 +4,7 @@ import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import org.rigflow.editor.compositing.SlotCompositingManager;
+import org.rigflow.editor.deform.WarpAnchors;
 import org.rigflow.editor.deform.WarpDeformerManager;
 import org.rigflow.editor.model.AnimationModel;
 import org.rigflow.editor.model.BoneModel;
@@ -107,6 +108,10 @@ public final class SplitProjectBundleIO {
         writeAndHash(bundleDir, "sidecars/nla.json", MotionStudioPanel.sequencer().toJson(), checksums);
         writeAndHash(bundleDir, "sidecars/warps.json", WarpDeformerManager.exportJson(), checksums);
         writeAndHash(bundleDir, "sidecars/compositing.json", SlotCompositingManager.exportJson(), checksums);
+        if (!org.rigflow.editor.live.LiveStudioPanel.stateMachine().states().isEmpty()) {
+            writeAndHash(bundleDir, "sidecars/stateMachine.json",
+                    org.rigflow.editor.live.LiveStudioPanel.stateMachine().toJson(), checksums);
+        }
 
         // 4. Optional lossless Kryo snapshot (.rigflow)
         boolean wroteBinary = false;
@@ -147,6 +152,23 @@ public final class SplitProjectBundleIO {
         Path projJsonPath = bundleDir.resolve("project.json");
         if (!Files.exists(projJsonPath)) {
             throw new IOException("Missing project.json in bundle: " + bundleDir);
+        }
+        // Reading the snapshot already makes its project the active one. When the bundle turns out to be unreadable, the
+        // project that was open stays open, and its warp deformers and bindings have to be there.
+        Project previous = ProjectSidecarStore.activeProject();
+        try {
+            return readBundle(bundleDir, projJsonPath, applySidecars);
+        } catch (Throwable e) {
+            ProjectSidecarStore.activateProject(previous);
+            throw e;
+        }
+    }
+
+    private static LoadedBundle readBundle(Path bundleDir, Path projJsonPath, boolean applySidecars) throws Exception {
+        // First what most likely cannot be read, before anything is made active.
+        Map<String, String> sidecars = readSidecars(bundleDir);
+        if (applySidecars) {
+            for (String json : sidecars.values()) new JsonReader().parse(json);
         }
 
         // Load optional lossless Kryo snapshot first if available
@@ -195,29 +217,32 @@ public final class SplitProjectBundleIO {
             }
         }
 
-        Map<String, String> sidecars = new LinkedHashMap<>();
-        String[] sidecarNames = { "physics", "puppet", "nla", "warps", "compositing" };
-        for (String sc : sidecarNames) {
-            Path f = bundleDir.resolve("sidecars").resolve(sc + ".json");
-            if (Files.exists(f)) {
-                String json = Files.readString(f, StandardCharsets.UTF_8);
-                sidecars.put(sc, json);
-                if (applySidecars) {
-                    switch (sc) {
-                        case "physics" -> SpringPhysicsManager.importJson(json);
-                        case "puppet" -> PuppetRigManager.importJson(json);
-                        case "nla" -> {
-                            NlaSequencer parsed = NlaSequencer.fromJson(json);
-                            MotionStudioPanel.sequencer().clear();
-                            for (NlaTrack t : parsed.tracks()) {
-                                MotionStudioPanel.sequencer().addTrack(t);
-                            }
-                        }
-                        case "warps" -> WarpDeformerManager.importJson(json);
-                        case "compositing" -> SlotCompositingManager.importJson(json);
+        if (applySidecars) {
+            ProjectSidecarStore.activateProject(project); // sets the data of the project that was active aside
+            for (Map.Entry<String, String> sidecar : sidecars.entrySet()) {
+                String json = sidecar.getValue();
+                switch (sidecar.getKey()) {
+                    case "physics" -> SpringPhysicsManager.importJson(json);
+                    case "puppet" -> {
+                        // The snapshot has brought the same bindings, and all bindings of a target add up.
+                        PuppetRigManager.removeBindings(binding -> true);
+                        PuppetRigManager.importJson(json);
                     }
+                    case "nla" -> {
+                        NlaSequencer parsed = NlaSequencer.fromJson(json);
+                        MotionStudioPanel.sequencer().clear();
+                        for (NlaTrack t : parsed.tracks()) {
+                            MotionStudioPanel.sequencer().addTrack(t);
+                        }
+                    }
+                    case "warps" -> WarpDeformerManager.importJson(json);
+                    case "compositing" -> SlotCompositingManager.importJson(json);
+                    case "stateMachine" -> org.rigflow.editor.live.LiveStudioPanel.stateMachine()
+                            .replaceFrom(org.rigflow.editor.live.AnimationStateMachine.fromJson(json));
                 }
             }
+            WarpAnchors.resolve(project.skeletons);
+            PuppetRigManager.evaluateGeneratedWarps();
         }
 
         return new LoadedBundle(project, sidecars, restoredBinary);
@@ -256,15 +281,18 @@ public final class SplitProjectBundleIO {
                 }
             }
         }
+        return new RuntimeBundle(firstSkeleton, readSidecars(bundleDir));
+    }
+
+    private static Map<String, String> readSidecars(Path bundleDir) throws IOException {
         Map<String, String> sidecars = new LinkedHashMap<>();
-        String[] sidecarNames = { "physics", "puppet", "nla", "warps", "compositing" };
-        for (String sc : sidecarNames) {
-            Path f = bundleDir.resolve("sidecars").resolve(sc + ".json");
+        for (String name : new String[] { "physics", "puppet", "nla", "warps", "compositing", "stateMachine" }) {
+            Path f = bundleDir.resolve("sidecars").resolve(name + ".json");
             if (Files.exists(f)) {
-                sidecars.put(sc, Files.readString(f, StandardCharsets.UTF_8));
+                sidecars.put(name, Files.readString(f, StandardCharsets.UTF_8));
             }
         }
-        return new RuntimeBundle(firstSkeleton, sidecars);
+        return sidecars;
     }
 
     public static boolean verifyManifest(Path bundleDir) throws IOException {
@@ -330,6 +358,9 @@ public final class SplitProjectBundleIO {
                 b.setupX = bn.getFloat("x", 0.0f);
                 b.setupY = bn.getFloat("y", 0.0f);
                 b.setupRotation = bn.getFloat("rotation", 0.0f);
+                b.animateX = b.setupX;
+                b.animateY = b.setupY;
+                b.animateRotation = b.setupRotation;
                 b.length = bn.getFloat("length", 0.0f);
                 sk.bones.add(b);
                 byName.put(b.name, b);

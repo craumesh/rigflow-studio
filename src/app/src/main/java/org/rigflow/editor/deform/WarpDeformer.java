@@ -37,6 +37,11 @@ public final class WarpDeformer {
     public String anchorBone;
     /** World matrix {@code {a, b, c, d, x, y}} of the anchor bone in the pose the lattice was laid out in. */
     public float[] anchorRest;
+    /**
+     * What a file of an earlier version says about the anchor, until {@link WarpAnchors} has turned it into the fields
+     * above: a bone name, or an empty string for a lattice that goes along with its slots. Null for all others.
+     */
+    String unresolvedAnchor;
 
     public WarpDeformer(String id, String name, String skeletonName, int cols, int rows,
             float restX, float restY, float restWidth, float restHeight) {
@@ -74,6 +79,7 @@ public final class WarpDeformer {
         }
         this.anchorBone = bone;
         this.anchorRest = restWorld.clone();
+        this.unresolvedAnchor = null;
     }
 
     public void resetToRest() {
@@ -260,6 +266,7 @@ public final class WarpDeformer {
         copy.mix = this.mix;
         copy.anchorBone = this.anchorBone;
         copy.anchorRest = this.anchorRest == null ? null : this.anchorRest.clone();
+        copy.unresolvedAnchor = this.unresolvedAnchor;
         return copy;
     }
 
@@ -334,6 +341,8 @@ public final class WarpDeformer {
                 sb.append(d.anchorRest[i]);
             }
             sb.append(']');
+        } else if (d.unresolvedAnchor != null) {
+            sb.append(",\"anchorBoneName\":\"").append(escape(d.unresolvedAnchor)).append('"');
         }
         sb.append('}');
     }
@@ -377,6 +386,8 @@ public final class WarpDeformer {
         JsonValue rest = obj.get("anchorRest");
         if (obj.has("anchorBone") && rest != null && rest.isArray()) {
             d.setAnchor(obj.getString("anchorBone"), rest.asFloatArray());
+        } else {
+            d.unresolvedAnchor = obj.getString("anchorBoneName", null);
         }
         return d;
     }

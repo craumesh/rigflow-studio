@@ -756,17 +756,18 @@ public final class Gltf2DExporter {
         if (imagePath != null && !imagePath.isBlank()) {
             if (overrides.containsKey(imagePath)) return overrides.get(imagePath);
             if (overrides.containsKey(imagePath + ".png")) return overrides.get(imagePath + ".png");
-            String base = sk != null && sk.imagesPath != null ? sk.imagesPath : "";
-            for (Path candidate : List.of(
-                    Path.of(imagePath),
-                    base.isBlank() ? Path.of(imagePath + ".png") : Path.of(base, imagePath),
-                    base.isBlank() ? Path.of(imagePath + ".png") : Path.of(base, imagePath + ".png"))) {
-                try {
-                    if (Files.isRegularFile(candidate)) {
-                        return Files.readAllBytes(candidate);
+            // The pictures of the project come before files of the same name in the working folder, as in previews.
+            Path folder = sk != null ? sk.imagesFolder() : null;
+            for (String name : List.of(imagePath, imagePath + ".png")) {
+                Path loose = Path.of(name);
+                for (Path candidate : folder != null ? List.of(folder.resolve(name), loose) : List.of(loose)) {
+                    try {
+                        if (Files.isRegularFile(candidate)) {
+                            return Files.readAllBytes(candidate);
+                        }
+                    } catch (IOException ignored) {
+                        // Continue searching
                     }
-                } catch (IOException ignored) {
-                    // Continue searching
                 }
             }
         }

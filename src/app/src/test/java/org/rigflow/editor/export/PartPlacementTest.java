@@ -9,7 +9,6 @@ import org.rigflow.editor.agent.HeadlessRigPreviewRenderer;
 import org.rigflow.editor.deform.WarpDeformer;
 import org.rigflow.editor.deform.WarpDeformerManager;
 import org.rigflow.editor.export.gltf.Gltf2DExporter;
-import org.rigflow.editor.export.inochi2d.Inochi2DExporter;
 import org.rigflow.editor.live.StagePostProcessConfig;
 import org.rigflow.editor.mesh.WeightedVertexData;
 import org.rigflow.editor.model.AnimationModel;
@@ -36,10 +35,10 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import javax.imageio.ImageIO;
 
 import static org.rigflow.test.Assert.assertEquals;
@@ -114,8 +113,9 @@ public final class PartPlacementTest {
         isolated(ws -> {
             SkeletonModel sk = chain();
             slot(sk, "face", sk.bones.get(2), rotatedRegion());
-            JsonValue node = inochiNode(exportInochi(sk), "face");
-            float[] corners = byUv(inochiWorldVertices(node), floats(node.get("mesh").get("uvs")));
+            JsonValue json = exportInochi(sk);
+            JsonValue node = inochiNode(json, "face");
+            float[] corners = byUv(inochiWorldVertices(json, "face"), floats(node.get("mesh").get("uvs")));
             assertClose("region corners", expectedRegionCorners(), corners, PIXEL_TOLERANCE);
         });
     }
@@ -128,8 +128,8 @@ public final class PartPlacementTest {
             slot(sk, "head_art", root, region(0, 700, 0, 1, 1, 100, 100));
             slot(sk, "body_art", root, region(0, 200, 0, 1, 1, 100, 300));
             JsonValue json = exportInochi(sk);
-            float headY = translation(inochiNode(json, "head_art"))[1];
-            float bodyY = translation(inochiNode(json, "body_art"))[1];
+            float headY = inochiMiddleY(json, "head_art");
+            float bodyY = inochiMiddleY(json, "body_art");
             assertTrue("y points down, so the head (" + headY + ") is less than the body (" + bodyY + ")", headY < bodyY);
         });
     }
@@ -139,12 +139,13 @@ public final class PartPlacementTest {
         isolated(ws -> {
             SkeletonModel sk = chain();
             slot(sk, "face", sk.bones.get(2), mesh());
-            JsonValue node = inochiNode(exportInochi(sk), "face");
+            JsonValue json = exportInochi(sk);
+            JsonValue node = inochiNode(json, "face");
             JsonValue exported = node.get("mesh");
             assertEquals("vertex count", MESH_VERTICES.length / 2, exported.get("verts").size / 2);
             assertTrue("uvs unchanged", Arrays.equals(MESH_UVS, floats(exported.get("uvs"))));
             assertTrue("indices unchanged", Arrays.equals(MESH_TRIANGLES, exported.get("indices").asShortArray()));
-            assertClose("mesh vertices", apply(HEAD, MESH_VERTICES), inochiWorldVertices(node), PIXEL_TOLERANCE);
+            assertClose("mesh vertices", apply(HEAD, MESH_VERTICES), inochiWorldVertices(json, "face"), PIXEL_TOLERANCE);
         });
     }
 
@@ -165,7 +166,7 @@ public final class PartPlacementTest {
             PuppetRigManager.addBinding(warp);
 
             JsonValue json = exportInochi(sk);
-            int headNode = inochiNode(json, "face").getInt("uuid");
+            int headNode = inochiNode(json, "head").getInt("uuid");
             JsonValue moveY = null;
             JsonValue rotate = null;
             for (JsonValue param = json.get("param").child; param != null; param = param.next) {
@@ -180,14 +181,14 @@ public final class PartPlacementTest {
             assertNotNull("transform.r.z binding", rotate);
             assertEquals("transform.t.y node", headNode, moveY.getInt("node"));
             assertEquals("transform.r.z node", headNode, rotate.getInt("node"));
-            assertClose("transform.t.y values", new double[] { 0, 0, -5 }, floats(moveY.get("values").get(0)), 1.0E-5);
+            assertClose("transform.t.y values", new double[] { 0, 0, -5 }, alongX(moveY), 1.0E-5);
             assertClose("transform.r.z values", new double[] { 0, 0, -Math.toRadians(10) },
-                    floats(rotate.get("values").get(0)), 1.0E-5);
+                    alongX(rotate), 1.0E-5);
         });
     }
 
     @Test(timeout = 120000)
-    public void inochi2dLeavesTheHeadTurnOut() throws Exception {
+    public void inochi2dPlaysTheHeadTurn() throws Exception {
         for (boolean template : new boolean[] { false, true }) {
             String what = template ? "with the template: " : "without a template: ";
             HeadTurnScenes.isolated(ws -> {
@@ -202,24 +203,9 @@ public final class PartPlacementTest {
                 sway.setKeyform(new KeyformPose(0, 0, -5, 0, 0, 0, null), 0);
                 sway.setKeyform(new KeyformPose(0, 0, 5, 0, 0, 0, null), 2);
                 PuppetRigManager.addBinding(sway);
-                int before = PuppetRigManager.allBindings().size();
-                assertTrue(what + "the head turn has bindings of its own", before > 1);
+                assertTrue(what + "the head turn has bindings of its own", PuppetRigManager.allBindings().size() > 1);
 
-                JsonValue json = exportInochi(sk);
-                List<JsonValue> bindings = new ArrayList<>();
-                for (JsonValue param = json.get("param").child; param != null; param = param.next) {
-                    for (JsonValue b = param.get("bindings").child; b != null; b = b.next) {
-                        assertTrue(what + b.getString("param_name") + " of " + param.getString("name") + " is not on the root node",
-                                b.getInt("node") != 1);
-                        bindings.add(b);
-                    }
-                }
-                assertEquals(what + "exported bindings", 1, bindings.size());
-                JsonValue rotate = bindings.getFirst();
-                assertEquals(what + "exported binding", "transform.r.z", rotate.getString("param_name"));
-                assertClose(what + "transform.r.z values", new double[] { Math.toRadians(5), 0, -Math.toRadians(5) },
-                        floats(rotate.get("values").get(0)), 1.0E-5);
-                assertEquals(what + "bindings after the export", before, PuppetRigManager.allBindings().size());
+                InochiPlayback.assertPlaysTheHeadTurn(what + "the export", sk, () -> InochiPlayback.export(sk));
             });
         }
     }
@@ -560,29 +546,34 @@ public final class PartPlacementTest {
     // ------------------------------------------------------------------ reading Inochi2D
 
     private static JsonValue exportInochi(SkeletonModel sk) {
-        return new JsonReader().parse(Inochi2DExporter.exportInxJson(sk, "test"));
+        return InochiPlayback.export(sk);
     }
 
     private static JsonValue inochiNode(JsonValue json, String name) {
-        for (JsonValue n = json.get("nodes").get("children").child; n != null; n = n.next) {
-            if (name.equals(n.getString("name"))) return n;
-        }
-        throw new AssertionError("no Inochi2D node named " + name);
+        JsonValue node = InochiPlayback.findNode(json.get("nodes"), name);
+        assertNotNull("Inochi2D node named " + name, node);
+        return node;
     }
 
-    private static float[] translation(JsonValue node) {
-        return floats(node.get("transform").get("trans"));
+    /** Vertices of a part in world space with y up again: the nodes above it move, turn, and scale it. */
+    private static float[] inochiWorldVertices(JsonValue json, String name) {
+        return InochiPlayback.partWorld(json, name, Map.of());
     }
 
-    /** Vertices of a part in world space with y up again. */
-    private static float[] inochiWorldVertices(JsonValue node) {
-        float[] t = translation(node);
-        float[] verts = floats(node.get("mesh").get("verts"));
-        for (int i = 0; i < verts.length; i += 2) {
-            verts[i] += t[0];
-            verts[i + 1] = -(verts[i + 1] + t[1]);
-        }
-        return verts;
+    /** Height of the middle of a part's vertices, with y down as in the file. */
+    private static float inochiMiddleY(JsonValue json, String name) {
+        float[] vertices = inochiWorldVertices(json, name);
+        float sum = 0;
+        for (int i = 1; i < vertices.length; i += 2) sum -= vertices[i];
+        return sum / (vertices.length / 2);
+    }
+
+    /** The values of a binding along the first axis of its parameter; they are laid out {@code [x][y]}. */
+    private static float[] alongX(JsonValue binding) {
+        JsonValue values = binding.get("values");
+        float[] out = new float[values.size];
+        for (int x = 0; x < out.length; x++) out[x] = values.get(x).getFloat(0);
+        return out;
     }
 
     private static float[] floats(JsonValue array) {

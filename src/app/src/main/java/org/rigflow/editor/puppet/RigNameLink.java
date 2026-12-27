@@ -81,6 +81,8 @@ public final class RigNameLink extends DeferredAction {
                 d.targetSlotNames.replaceAll(s -> names.getOrDefault(s, s));
             }
             retarget(skeleton, ParameterBinding.TargetKind.SLOT_OPACITY, names);
+            retarget(skeleton, ParameterBinding.TargetKind.MESH_VERTICES, names);
+            retarget(skeleton, ParameterBinding.TargetKind.SLOT_DRAW_ORDER, names);
         });
     }
 
@@ -90,7 +92,7 @@ public final class RigNameLink extends DeferredAction {
      */
     private static void retarget(SkeletonModel skeleton, ParameterBinding.TargetKind kind, Map<String, String> names) {
         PuppetRigManager.retargetBindings(kind, names, b -> {
-            String owner = HeadTurnRigBuilder.skeletonOfTilt(b);
+            String owner = PuppetRigManager.skeletonOfTilt(b);
             if (owner != null) return owner.equals(skeleton.name);
             for (SkeletonModel other : skeleton.project.skeletons) {
                 if (other != skeleton && (kind == ParameterBinding.TargetKind.BONE

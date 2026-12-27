@@ -219,7 +219,7 @@ public final class AutoRigTemplateEngine {
         if (rawName == null || rawName.isBlank()) return null;
         // "왼쪽 눈썹" and "왼쪽_눈썹" are the "왼쪽눈썹" below.
         String n = rawName.toLowerCase(Locale.ROOT).replaceAll("(?<=[가-힣])[\\s_-]+(?=[가-힣])", "");
-        if (containsAny(n, "hair_front", "bangs", "앞머리")) return "hair_front";
+        if (containsAny(n, "hair_front", "front_hair", "bangs", "앞머리")) return "hair_front";
         if (containsAny(n, "hair_side_l", "side_hair_l", "왼쪽옆머리")) return "hair_side_L";
         if (containsAny(n, "hair_side_r", "side_hair_r", "오른쪽옆머리")) return "hair_side_R";
         if (containsAny(n, "hair_back", "back_hair", "뒷머리", "hair", "머리칼")) return "hair_back";
@@ -260,11 +260,9 @@ public final class AutoRigTemplateEngine {
             String name, String parentName, float worldX, float worldY, float worldRotation, float length) {
         if (byName.containsKey(name)) return 0;
         float[] m = new BoneWorldMatrix(BoneWorldMatrix.Pose.SETUP).of(byName.get(parentName));
-        float det = m[0] * m[3] - m[1] * m[2];
-        float dx = worldX - m[4];
-        float dy = worldY - m[5];
+        float[] local = BoneWorldMatrix.toLocal(m, worldX, worldY);
         float rotation = worldRotation - (float) Math.toDegrees(Math.atan2(m[2], m[0]));
-        return ensureBone(sk, byName, name, parentName, (dx * m[3] - dy * m[1]) / det, (dy * m[0] - dx * m[2]) / det,
+        return ensureBone(sk, byName, name, parentName, local[0], local[1],
                 EditorGlobals.normalizeAngle(rotation), length);
     }
 
@@ -284,6 +282,7 @@ public final class AutoRigTemplateEngine {
         b.animateY = y;
         b.animateRotation = rot;
         b.length = length;
+        b.index = sk.bones.size;
         sk.bones.add(b);
         byName.put(name, b);
         return 1;

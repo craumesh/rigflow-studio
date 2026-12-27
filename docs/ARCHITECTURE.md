@@ -33,12 +33,14 @@ src/app/src/main/java/org/rigflow/
 │   ├── app/cli/        # EditorCommandLine, ExtendedCliCommand, CliBatchRunner
 │   ├── autorig/        # AutoRigTemplateEngine (5 templates), DrivenKey rules
 │   ├── compositing/    # Masking & layered blending
-│   ├── deform/         # WarpDeformer, SculptBrushEngine, VertexGlue, SoaDeformBatch
+│   ├── deform/         # WarpDeformer, WarpAnchors (anchor bones, also for older files),
+│   │                   # SculptBrushEngine, VertexGlue, SoaDeformBatch
 │   ├── export/         # glTF/GLB, Inochi2D, APNG/GIF/PNG/AVI/MOV exporters
 │   ├── importer/       # PSD/KRA layered reader, SVG vector parser, skeleton JSON/RFB
 │   ├── live/           # LiveStudioPanel, tracking receiver, state machine, stage camera,
 │   │                   # AiInferenceProvider & AiInferenceRegistry
-│   ├── model/          # Skeleton, bone, slot, skin, attachment, animation models
+│   ├── model/          # Skeleton, bone, slot, skin, attachment, animation models,
+│   │                   # BoneWorldMatrix (world matrices of bones)
 │   ├── nla/            # MotionStudioPanel, NLA sequencer, curve modifiers, lip-sync
 │   ├── physics/        # 2D spring physics chains & FABRIK IK solver
 │   ├── pipeline/       # ModernMediaExportBridge (WebP VP8X/ANIM/ANMF/VP8L, tight atlas)
@@ -46,7 +48,8 @@ src/app/src/main/java/org/rigflow/
 │   ├── pose/           # PoseLibraryManager (save, blend, X-mirror)
 │   ├── project/io/     # ProjectIO (atomic save), ProjectSidecarStore, SplitBundleIO
 │   ├── puppet/         # PuppetRigManager (16 VTuber params, 1D/2D keyforms),
-│   │                   # HeadTurnRigBuilder (2.5D head turn from front-view art)
+│   │                   # HeadTurnRigBuilder (2.5D head turn from front-view art),
+│   │                   # PosedSlot (posed vertices), PoseSnapshot (keeps and restores a pose)
 │   ├── ui/             # Obsidian Studio theme, UiMetrics, CommandRegistry, StudioEventBus,
 │   │                   # ViewRegistry, docking workspace, dialogs
 │   └── viewport/       # StagePostProcessPass, WarpCanvasOverlay, vector gizmos
@@ -65,6 +68,7 @@ src/app/src/main/java/org/rigflow/
 ### 3.2 SoA Deformation Kernel (`SoaDeformBatch`)
 - Separates interleaved vertex buffers into contiguous Structure-of-Arrays lanes (`restX[]`, `restY[]`, `b0..b3[]`, `w0..w3[]`) for cache-friendly 4-bone Linear Blend Skinning (LBS) and Bilinear/Bicubic `WarpDeformer` batch evaluation.
 - Matches scalar reference paths within `< 1e-4` error tolerance.
+- `PosedSlot` computes the vertices of a slot in the current pose in one place (bones and weights, then mesh keyforms, then warps) for the headless preview and the GIF, WebP, and Inochi2D exports. `PoseSnapshot` puts the pose being edited back afterwards.
 
 ### 3.3 Persistence & Ownership Safety
 - **Atomic Saves**: `ProjectIO.saveProject` writes to a temporary file and atomically replaces the target file to prevent truncation on failure.

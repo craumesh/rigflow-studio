@@ -3,6 +3,7 @@ package org.rigflow.runtime;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import org.rigflow.editor.autorig.DrivenKeyEngine;
+import org.rigflow.editor.deform.WarpAnchors;
 import org.rigflow.editor.deform.WarpDeformerManager;
 import org.rigflow.editor.live.AnimationStateMachine;
 import org.rigflow.editor.model.SkeletonModel;
@@ -62,6 +63,14 @@ public final class RigFlowRuntimeFacade {
 
     public void setSkeleton(SkeletonModel skeleton) {
         this.skeleton = skeleton;
+        this.resolveWarpAnchors();
+    }
+
+    /** Bundles of earlier versions name the bone of a warp deformer only; its rest pose comes from the skeleton. */
+    private void resolveWarpAnchors() {
+        if (this.skeleton != null) {
+            WarpAnchors.resolve(List.of(this.skeleton));
+        }
     }
 
     public SkeletonModel skeleton() {
@@ -144,6 +153,7 @@ public final class RigFlowRuntimeFacade {
         } else if (warps != null) {
             WarpDeformerManager.importJson(warps.toJson(com.badlogic.gdx.utils.JsonWriter.OutputType.json));
         }
+        this.resolveWarpAnchors();
         JsonValue nla = root.get("nla");
         if (nla != null) {
             String nlaJson = nla.isString() ? nla.asString() : nla.toJson(com.badlogic.gdx.utils.JsonWriter.OutputType.json);
@@ -185,6 +195,7 @@ public final class RigFlowRuntimeFacade {
                 this.drivenKeys = DrivenKeyEngine.fromJson(val);
             }
         }
+        this.resolveWarpAnchors();
     }
 
     /** Advances all attached runtime subsystems by {@code deltaSeconds} deterministically. */

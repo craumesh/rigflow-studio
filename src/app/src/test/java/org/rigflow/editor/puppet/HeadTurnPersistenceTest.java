@@ -214,6 +214,43 @@ public final class HeadTurnPersistenceTest {
     }
 
     @Test(timeout = 60000)
+    public void allBindingsOfASlotFollowItsName() throws Exception {
+        HeadTurnScenes.isolatedWithUndo(ws -> {
+            SkeletonModel sk = HeadTurnScenes.loadIntoEditor(ws, HeadTurnScenes.FIRST);
+            List<ParameterBinding.TargetKind> kinds = List.of(ParameterBinding.TargetKind.SLOT_OPACITY,
+                    ParameterBinding.TargetKind.MESH_VERTICES, ParameterBinding.TargetKind.SLOT_DRAW_ORDER);
+            for (ParameterBinding.TargetKind kind : kinds) {
+                for (String slot : List.of("face", "mouth")) {
+                    PuppetRigManager.addBinding(new ParameterBinding(kind + " of " + slot, kind, slot,
+                            List.of("ParamAngleX"), List.of(KNOTS), 0, 0, false));
+                }
+            }
+            // A bone may have the name of the slot.
+            PuppetRigManager.addBinding(new ParameterBinding("bone", ParameterBinding.TargetKind.BONE, "face",
+                    List.of("ParamAngleX"), List.of(KNOTS), 0, 0, false));
+            assertSlotTargets("before", kinds, "face");
+            rename(Map.of(sk.findSlot("face"), "skin"));
+            assertSlotTargets("renamed", kinds, "skin");
+            UndoManager.undo();
+            assertSlotTargets("undone", kinds, "face");
+            UndoManager.redo();
+            assertSlotTargets("redone", kinds, "skin");
+        });
+    }
+
+    private static void assertSlotTargets(String what, List<ParameterBinding.TargetKind> kinds, String face) {
+        Map<String, String> expected = new LinkedHashMap<>();
+        for (ParameterBinding.TargetKind kind : kinds) {
+            expected.put(kind + " of face", face);
+            expected.put(kind + " of mouth", "mouth");
+        }
+        expected.put("bone", "face");
+        Map<String, String> actual = new LinkedHashMap<>();
+        for (ParameterBinding b : PuppetRigManager.allBindings()) actual.put(b.id, b.targetId);
+        assertEquals(what + ": targets", expected, actual);
+    }
+
+    @Test(timeout = 60000)
     public void aRenamedHeadBoneIsUsedAgain() throws Exception {
         for (boolean template : new boolean[] { false, true }) {
             HeadTurnScenes.isolated(ws -> {
@@ -299,7 +336,7 @@ public final class HeadTurnPersistenceTest {
             Map<String, String> tilted = new LinkedHashMap<>();
             for (ParameterBinding binding : PuppetRigManager.allBindings()) {
                 if (binding.targetKind != ParameterBinding.TargetKind.BONE) continue;
-                String owner = binding.id.equals("byHand") ? "byHand" : HeadTurnRigBuilder.skeletonOfTilt(binding);
+                String owner = binding.id.equals("byHand") ? "byHand" : PuppetRigManager.skeletonOfTilt(binding);
                 assertNull(what + ": another tilt of " + owner, tilted.put(owner, binding.targetId));
             }
             assertEquals(what + ": tilted bones", Map.of(this.a.name, headOfA, this.b.name, "head_pivot", "byHand", "head_pivot"), tilted);

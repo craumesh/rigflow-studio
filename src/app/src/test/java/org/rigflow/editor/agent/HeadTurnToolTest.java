@@ -3,6 +3,8 @@ package org.rigflow.editor.agent;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import org.rigflow.editor.deform.WarpDeformerManager;
+import org.rigflow.editor.export.InochiPlayback;
+import org.rigflow.editor.model.SkeletonModel;
 import org.rigflow.editor.project.io.ProjectSidecarStore;
 import org.rigflow.editor.puppet.HeadTurnScenes;
 import org.rigflow.test.Test;
@@ -44,17 +46,15 @@ public final class HeadTurnToolTest {
     }
 
     @Test(timeout = 60000)
-    public void exportAfterAHeadTurnHasNoTilt() throws Exception {
+    public void exportAfterAHeadTurnPlaysIt() throws Exception {
         HeadTurnScenes.isolated(ws -> {
             AgentSession session = new AgentSession(ws);
-            HeadTurnScenes.load(session, ws, HeadTurnScenes.SECOND);
+            SkeletonModel sk = HeadTurnScenes.load(session, ws, HeadTurnScenes.SECOND);
             HeadTurnScenes.call(session, "puppet.build_head_turn", "{}");
-            HeadTurnScenes.call(session, "export.asset", "{\"format\":\"inochi2d_inx\",\"outputPath\":\"turned.inx\"}");
-            JsonValue params = new JsonReader().parse(Files.readString(ws.resolve("turned.inx"))).get("param");
-            assertTrue("the file has parameters", params.size > 0);
-            for (JsonValue param = params.child; param != null; param = param.next) {
-                assertEquals("bindings of " + param.getString("name"), 0, param.get("bindings").size);
-            }
+            InochiPlayback.assertPlaysTheHeadTurn("export.asset", sk, () -> {
+                HeadTurnScenes.call(session, "export.asset", "{\"format\":\"inochi2d_inx\",\"outputPath\":\"turned.inx\"}");
+                return new JsonReader().parse(Files.readString(ws.resolve("turned.inx")));
+            });
         });
     }
 

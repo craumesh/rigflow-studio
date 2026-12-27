@@ -301,6 +301,7 @@ public final class AgentAttachmentSaveTest {
                     writeImage(ws.resolve("in.png"));
                     AgentSession session = session(ws, false);
                     HeadTurnScenes.call(session, "bone.upsert", "{\"name\":\"arm\",\"parent\":\"root\",\"x\":40,\"y\":25,\"rotation\":35,\"length\":20}");
+                    HeadTurnScenes.call(session, "bone.upsert", "{\"name\":\"hand\",\"parent\":\"arm\",\"x\":20,\"rotation\":-10,\"length\":15}");
                     HeadTurnScenes.call(session, "slot.upsert", "{\"name\":\"part\",\"bone\":\"arm\"}");
                     HeadTurnScenes.call(session, MESH, "{\"slot\":\"part\",\"imagePath\":\"in.png\"}");
                     SkeletonModel sk = skeleton(session);
@@ -332,14 +333,19 @@ public final class AgentAttachmentSaveTest {
 
     private static void assertBoundTogether(String what, Map<String, float[]> before, SkeletonModel sk, String shown) {
         assertInPlace(what, before, sk);
+        // Automatic weights leave out a root without a length when there are bones with one.
+        int bones = 0;
+        for (BoneModel bone : sk.bones) {
+            if (bone.parent != null || bone.length > 0) bones++;
+        }
         assertEquals(what + ": shown", shown, sk.findSlot("part").activeAttachment.name);
         for (AttachmentModel a : sk.attachments) {
             MeshAttachmentModel mesh = (MeshAttachmentModel) a;
             assertTrue(what + ": " + a.name + " is weighted", mesh.weighted);
-            assertEquals(what + ": bones of " + a.name, sk.bones.size, mesh.weights.bones.size);
+            assertEquals(what + ": bones of " + a.name, bones, mesh.weights.bones.size);
             assertEquals(what + ": " + a.name + " is linked", a.name.equals("link"), mesh.isLinkedMesh());
         }
-        assertTrue(what + ": more than one bone", sk.bones.size > 1);
+        assertTrue(what + ": more than one bone", bones > 1);
     }
 
     @Test(timeout = 60000)

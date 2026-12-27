@@ -167,6 +167,63 @@ public final class BoneWorldMatrix {
         }
     }
 
+    /** True for a matrix that squeezes the plane onto a line or a point: no place can be given relative to it. */
+    public static boolean isFlat(float[] m) {
+        return Math.abs(m[0] * m[3] - m[1] * m[2]) < 1.0E-9f;
+    }
+
+    /** The point that the matrix, which must not be {@link #isFlat flat}, moves to {@code x, y}. */
+    public static float[] toLocal(float[] m, float x, float y) {
+        float det = m[0] * m[3] - m[1] * m[2];
+        float dx = x - m[4];
+        float dy = y - m[5];
+        return new float[] { (dx * m[3] - dy * m[1]) / det, (dy * m[0] - dx * m[2]) / det };
+    }
+
+    /**
+     * Stores in {@code data} where the world point {@code x, y} is relative to each bone of the weights. The editor
+     * and the runtime draw weighted meshes from these positions.
+     */
+    public void bindPosition(WeightVertex weights, WeightedVertexData data, float x, float y) {
+        data.boneLocalPositions.clear();
+        for (BoneModel bone : weights.bones) {
+            float[] m = this.of(bone);
+            // A bone scaled to nothing puts every position in the same place.
+            float[] local = isFlat(m) ? new float[2] : toLocal(m, x, y);
+            data.boneLocalPositions.add(local[0], local[1]);
+        }
+    }
+
+    /**
+     * Stores where the vertices of the mesh are relative to its bones, after {@code mesh.vertices} has changed. Meant for
+     * {@link Pose#SETUP}.
+     */
+    public void bindPositions(MeshAttachmentModel mesh) {
+        this.bindPositions(mesh, false);
+    }
+
+    /**
+     * Fills in the bone-relative positions of weighted meshes that were saved without them, which automatic weights
+     * once left out. Without them the editor cannot open the project. Meant for {@link Pose#SETUP}.
+     */
+    public void bindMissingPositions(SkeletonModel skeleton) {
+        for (AttachmentModel attachment : skeleton.attachments) {
+            if (attachment instanceof MeshAttachmentModel mesh && mesh.weighted) this.bindPositions(mesh, true);
+        }
+    }
+
+    private void bindPositions(MeshAttachmentModel mesh, boolean missingOnly) {
+        WeightVertex weights = mesh.weights;
+        if (weights == null || weights.bones.isEmpty() || weights.weights.size != mesh.vertices.size / 2) return;
+        float[] world = mesh.vertices.toArray();
+        transform(this.of(mesh.slot.bone), world);
+        for (int v = 0; v < weights.weights.size; v++) {
+            WeightedVertexData data = weights.weights.get(v);
+            if (missingOnly && data.boneLocalPositions.size >= weights.bones.size * 2) continue;
+            this.bindPosition(weights, data, world[v * 2], world[v * 2 + 1]);
+        }
+    }
+
     private Bone resolve(BoneModel bone) {
         // Walk up to the nearest resolved ancestor. A parent cycle (reported by RigValidator) ends the chain.
         List<BoneModel> chain = new ArrayList<>();

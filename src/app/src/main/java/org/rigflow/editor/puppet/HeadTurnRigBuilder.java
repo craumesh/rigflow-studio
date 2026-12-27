@@ -31,7 +31,7 @@ public final class HeadTurnRigBuilder {
     /** {@link ParameterBinding#generator} of the keyforms made here. */
     public static final String GENERATOR = "head_turn";
     private static final String ID_PREFIX = "headturn_";
-    private static final String TILT_SUFFIX = "_roll";
+    static final String TILT_SUFFIX = "_roll";
     private static final float[] KNOTS = { -30.0f, -15.0f, 0.0f, 15.0f, 30.0f };
     private static final float PARAM_LIMIT = 30.0f;
     private static final int MAX_ROWS = 13;
@@ -252,16 +252,6 @@ public final class HeadTurnRigBuilder {
         return true;
     }
 
-    /**
-     * Name of the skeleton whose head a binding tilts, or null for other bindings. Bindings refer to bones by name
-     * only, and two skeletons may use the same one; the face warp, whose id is part of the binding's, knows its skeleton.
-     */
-    static String skeletonOfTilt(ParameterBinding b) {
-        if (!GENERATOR.equals(b.generator) || b.targetKind != ParameterBinding.TargetKind.BONE || !b.id.endsWith(TILT_SUFFIX)) return null;
-        WarpDeformer face = WarpDeformerManager.get(b.id.substring(0, b.id.length() - TILT_SUFFIX.length()));
-        return face == null ? null : face.skeletonName;
-    }
-
     private static void install(SkeletonModel skeleton, BoneModel head, BoneModel neckAnchor, List<Baked> baked, Swap swap) {
         for (PuppetParameter p : PuppetParameter.standardVtuberSet()) {
             if (p.id().startsWith("ParamAngle") && PuppetRigManager.getParameter(p.id()) == null) {
@@ -293,7 +283,7 @@ public final class HeadTurnRigBuilder {
         }
         for (ParameterBinding b : PuppetRigManager.allBindings()) {
             if (!GENERATOR.equals(b.generator)) continue;
-            String owner = skeletonOfTilt(b);
+            String owner = PuppetRigManager.skeletonOfTilt(b);
             if (owner != null ? owner.equals(skeleton.name)
                     : b.targetId.equals(head.name) || oldWarps.stream().anyMatch(d -> d.id.equals(b.targetId))) oldBindings.add(b);
         }
@@ -346,7 +336,7 @@ public final class HeadTurnRigBuilder {
         }
     }
 
-    /** Bindings overwrite each other, so a second one on the same bone or an older head motion shows up as a fight. */
+    /** Bindings of the same bone add up, so with an older head motion the head would move twice. */
     private static void reportConflicts(BoneModel head, List<Baked> baked, List<String> notes) {
         List<String> bones = new ArrayList<>();
         for (BoneModel b = head; b != null; b = b.parent) bones.add(b.name);
@@ -357,7 +347,8 @@ public final class HeadTurnRigBuilder {
             if (GENERATOR.equals(b.generator) || b.targetKind != ParameterBinding.TargetKind.BONE || !bones.contains(b.targetId)) continue;
             for (String p : b.paramIds) {
                 if (p.startsWith("ParamAngle")) {
-                    notes.add("Binding '" + b.id + "' also moves bone '" + b.targetId + "' with " + p + "; remove it if the head moves twice");
+                    notes.add("Binding '" + b.id + "' also moves bone '" + b.targetId + "' with " + p
+                            + ", which adds to the head turn; remove it if the head moves twice");
                     break;
                 }
             }
