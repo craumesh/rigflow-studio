@@ -63,7 +63,7 @@ public final class AgentAttachmentOpenGuiTest {
                 return out;
             }));
             MeshAttachmentModel mesh = (MeshAttachmentModel) opened.findSlot("part").activeAttachment;
-            assertEquals("bones of the mesh", 3, mesh.weights.bones.size);
+            assertEquals("bones of the mesh", 2, mesh.weights.bones.size);
             RegionAttachmentModel image = (RegionAttachmentModel) opened.findSlot("photo").activeAttachment;
             GuiApp.waitFor("the pictures", 10000, () -> mesh.imageFileItem != null && image.imageFileItem != null);
             GuiApp.checkErrors();

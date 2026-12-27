@@ -35,6 +35,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -315,7 +316,8 @@ public class PluginRuntimeSdkAndI18nTest {
         private static List<String> listed(String body, String variable) {
             Matcher loop = Pattern.compile("for " + variable + " in ([^;]*); do").matcher(body);
             assertTrue("runtime_sdk() has a list of " + variable, loop.find());
-            List<String> words = Arrays.stream(loop.group(1).split("[\\s\\\\]+")).filter(w -> !w.isEmpty()).toList();
+            List<String> words = Arrays.stream(loop.group(1).split("[\\s\\\\]+")).filter(w -> !w.isEmpty())
+                    .map(w -> w.startsWith("'") && w.endsWith("'") ? w.substring(1, w.length() - 1) : w).toList();
             assertTrue("entries of " + variable + ": " + words, !words.isEmpty() && words.stream().allMatch(w -> w.startsWith("org/rigflow/")));
             return words;
         }
@@ -367,7 +369,62 @@ public class PluginRuntimeSdkAndI18nTest {
             } catch (Throwable e) {
                 problems.add("missing anchor bone: " + e);
             }
+            try {
+                Path bundle = Files.createTempDirectory("rigflow-sdk-bundle");
+                try {
+                    write(bundle.resolve("project.json"), "{\"fps\":30,\"skeletons\":[\"sdk\"]}");
+                    write(bundle.resolve("skeletons/sdk/skeleton.json"), "{\"name\":\"sdk\",\"bones\":[{\"name\":\"root\"},"
+                            + "{\"name\":\"head\",\"parent\":\"root\",\"x\":3,\"y\":40}],\"slots\":[]}");
+                    write(bundle.resolve("sidecars/warps.json"), "[" + oldWarp("from_bundle") + "]");
+                    checkAnchor(problems, "bundle", RigFlowRuntimeFacade.loadFromBundle(bundle).skeleton(), "from_bundle");
+                } finally {
+                    try (Stream<Path> files = Files.walk(bundle)) {
+                        for (Path file : files.sorted(Comparator.reverseOrder()).toList()) Files.delete(file);
+                    }
+                }
+            } catch (Throwable e) {
+                problems.add("old anchor in a bundle: " + e);
+            }
+            try {
+                RigFlowRuntimeFacade facade = RigFlowRuntimeFacade.loadFromSidecarJson("{\"warps\":[" + oldWarp("before_skeleton") + "]}");
+                SkeletonModel sk = new SkeletonModel();
+                sk.name = "sdk";
+                BoneModel head = new BoneModel();
+                head.skeleton = sk;
+                head.name = "head";
+                head.setupX = 3;
+                head.setupY = 40;
+                sk.bones.add(head);
+                facade.setSkeleton(sk);
+                checkAnchor(problems, "sidecar before the skeleton", sk, "before_skeleton");
+            } catch (Throwable e) {
+                problems.add("old anchor before the skeleton: " + e);
+            }
             return problems;
+        }
+
+        /** A warp deformer as files of an earlier version have it. */
+        private static String oldWarp(String id) {
+            String json = new WarpDeformer(id, "warp", "sdk", 2, 2, 0, 0, 100, 100).toJson();
+            return json.substring(0, json.length() - 1) + ",\"anchorBoneName\":\"head\"}";
+        }
+
+        private static void checkAnchor(List<String> problems, String what, SkeletonModel sk, String id) {
+            WarpDeformer warp = WarpDeformerManager.get(id);
+            if (sk == null || sk.findBone("head") == null) problems.add(what + ": no head bone");
+            if (warp == null) {
+                problems.add(what + ": no warp");
+                return;
+            }
+            float[] rest = { 1, 0, 0, 1, 3, 40 };
+            boolean inPlace = "head".equals(warp.anchorBone);
+            for (int i = 0; inPlace && i < rest.length; i++) inPlace = Math.abs(rest[i] - warp.anchorRest[i]) <= 1.0E-4f;
+            if (!inPlace) problems.add(what + ": anchor " + warp.anchorBone + " at " + Arrays.toString(warp.anchorRest));
+        }
+
+        private static void write(Path file, String text) throws IOException {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, text, StandardCharsets.UTF_8);
         }
     }
 

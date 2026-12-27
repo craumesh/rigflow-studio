@@ -56,6 +56,7 @@ import org.rigflow.editor.model.AnimationKey;
 import org.rigflow.editor.model.AnimationModel;
 import org.rigflow.editor.model.AttachmentModel;
 import org.rigflow.editor.model.BoneModel;
+import org.rigflow.editor.model.BoneWorldMatrix;
 import org.rigflow.editor.model.BoundingBoxAttachmentModel;
 import org.rigflow.editor.model.ClippingAttachmentModel;
 import org.rigflow.editor.model.EventKey;
@@ -704,6 +705,9 @@ public final class ProjectIO {
             if (project == null) {
                 String versionDetails = this.versionString == null ? "" : "\nProject version: " + this.versionString + "\nRigflow version: 1.0.0";
                 throw new RuntimeException("Not a valid project file: " + fileHandle + versionDetails);
+            }
+            for (SkeletonModel skeletonModel : project.skeletons) {
+                new BoneWorldMatrix(BoneWorldMatrix.Pose.SETUP).bindMissingPositions(skeletonModel);
             }
             project.setFilePath(fileHandle.path());
             try {

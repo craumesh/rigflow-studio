@@ -279,6 +279,26 @@ public final class AnimationStateMachine {
         return sb.toString();
     }
 
+    public void replaceFrom(AnimationStateMachine other) {
+        this.paramTypes.clear();
+        this.paramValues.clear();
+        this.pendingTriggers.clear();
+        this.states.clear();
+        this.transitions.clear();
+        this.entryStateId = null;
+        this.activeStateId = null;
+        this.previousStateId = null;
+        if (other != null) {
+            this.paramTypes.putAll(other.paramTypes);
+            this.paramValues.putAll(other.paramValues);
+            this.pendingTriggers.putAll(other.pendingTriggers);
+            this.states.putAll(other.states);
+            this.transitions.addAll(other.transitions);
+            this.entryStateId = other.entryStateId;
+        }
+        this.reset();
+    }
+
     public static AnimationStateMachine fromJson(String json) {
         AnimationStateMachine sm = new AnimationStateMachine();
         JsonValue root = new JsonReader().parse(json);
@@ -294,9 +314,11 @@ public final class AnimationStateMachine {
         JsonValue states = root.get("states");
         if (states != null && states.isArray()) {
             for (JsonValue s = states.child; s != null; s = s.next) {
+                String sid = s.getString("id", "state");
+                String anim = s.has("anim") ? s.getString("anim", sid) : s.getString("animation", sid);
                 sm.addState(new StateNode(
-                        s.getString("id", "state"),
-                        s.getString("anim", "state"),
+                        sid,
+                        anim,
                         s.getBoolean("loop", true),
                         s.getFloat("speed", 1.0f),
                         s.getFloat("duration", 1.0f)));
@@ -305,8 +327,10 @@ public final class AnimationStateMachine {
         String entry = root.getString("entry", null);
         if (entry != null) {
             sm.setEntryState(entry);
-            sm.reset();
+        } else if (!sm.states.isEmpty()) {
+            sm.setEntryState(sm.states.keySet().iterator().next());
         }
+        sm.reset();
         JsonValue trs = root.get("transitions");
         if (trs != null && trs.isArray()) {
             for (JsonValue t = trs.child; t != null; t = t.next) {
@@ -319,6 +343,16 @@ public final class AnimationStateMachine {
                                 CompareOp.valueOf(c.getString("op", "TRIGGER")),
                                 c.getFloat("val", 0.0f)));
                     }
+                } else if (t.has("param")) {
+                    String pName = t.getString("param", "");
+                    JsonValue vNode = t.get("value");
+                    float threshold = (vNode != null && vNode.isBoolean())
+                            ? (vNode.asBoolean() ? 1.0f : 0.0f)
+                            : (vNode != null && vNode.isNumber() ? vNode.asFloat() : 1.0f);
+                    if (!sm.paramTypes.containsKey(pName)) {
+                        sm.defineParam(pName, (vNode != null && vNode.isBoolean()) ? ParamType.BOOL : ParamType.FLOAT, 0.0f);
+                    }
+                    conds.add(new Condition(pName, CompareOp.EQ, threshold));
                 }
                 sm.addTransition(new StateTransition(
                         t.getString("from", ""),

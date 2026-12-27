@@ -21,6 +21,8 @@ public final class PuppetRigManager {
     private static final Map<String, PuppetParameter> PARAMETERS = new LinkedHashMap<>();
     private static final Map<String, Float> PARAM_VALUES = new LinkedHashMap<>();
     private static final List<ParameterBinding> BINDINGS = new ArrayList<>();
+    private static final Map<String, float[]> ACTIVE_MESH_DELTAS = new LinkedHashMap<>();
+    private static final Map<String, Float> ACTIVE_DRAW_ORDER_OFFSETS = new LinkedHashMap<>();
     private static final Map<String, PaletteSwapProfile> PALETTES = new LinkedHashMap<>();
     private static final ExpressionController EXPRESSIONS = new ExpressionController();
     private static final ProceduralPuppetDriver DRIVER = new ProceduralPuppetDriver();
@@ -148,36 +150,106 @@ public final class PuppetRigManager {
         return total;
     }
 
-    /** Evaluates all bindings and applies deltas onto runtime bones, slots, and warp deformers. */
+    /** Returns active per-vertex rest-space XY deltas evaluated for {@code slotName}, or {@code null} if none. */
+    public static synchronized float[] getMeshVertexDeltas(String slotName) {
+        return slotName == null ? null : ACTIVE_MESH_DELTAS.get(slotName);
+    }
+
+    /** Returns active dynamic draw-order offset evaluated for {@code slotName} (0.0 at rest). */
+    public static synchronized float getSlotDrawOrderOffset(String slotName) {
+        return slotName == null ? 0.0f : ACTIVE_DRAW_ORDER_OFFSETS.getOrDefault(slotName, 0.0f);
+    }
+
+    /** The parameter values, and what the last evaluation left that is neither in bones, slots, nor warp deformers. */
+    record Evaluated(Map<String, Float> values, Map<String, float[]> meshDeltas, Map<String, Float> drawOrderOffsets) {}
+
+    static synchronized Evaluated evaluated() {
+        return new Evaluated(new LinkedHashMap<>(PARAM_VALUES), new LinkedHashMap<>(ACTIVE_MESH_DELTAS),
+                new LinkedHashMap<>(ACTIVE_DRAW_ORDER_OFFSETS));
+    }
+
+    static synchronized void restore(Evaluated state) {
+        boolean valuesDiffer = !PARAM_VALUES.equals(state.values());
+        PARAM_VALUES.clear();
+        PARAM_VALUES.putAll(state.values());
+        ACTIVE_MESH_DELTAS.clear();
+        ACTIVE_MESH_DELTAS.putAll(state.meshDeltas());
+        ACTIVE_DRAW_ORDER_OFFSETS.clear();
+        ACTIVE_DRAW_ORDER_OFFSETS.putAll(state.drawOrderOffsets());
+        if (valuesDiffer) notifyListeners();
+    }
+
+    /**
+     * Evaluates all bindings and applies deltas onto runtime bones, slots, mesh vertices, draw-order, and warp deformers.
+     * The deltas of bindings with the same target add up.
+     */
     public static synchronized void evaluateAndApply(SkeletonModel skeleton) {
+        ACTIVE_MESH_DELTAS.clear();
+        ACTIVE_DRAW_ORDER_OFFSETS.clear();
         if (BINDINGS.isEmpty()) {
             return;
         }
         Map<String, Float> values = new LinkedHashMap<>(PARAM_VALUES);
         EXPRESSIONS.applyToParameters(values);
+        Map<String, float[]> boneAccum = new LinkedHashMap<>();
+        Map<String, Float> slotOpacityAccum = new LinkedHashMap<>();
+        Map<String, float[]> warpAccum = new LinkedHashMap<>();
+        Map<String, float[]> meshAccum = new LinkedHashMap<>();
+        Map<String, Float> drawOrderAccum = new LinkedHashMap<>();
         for (ParameterBinding b : BINDINGS) {
+            String owner = skeletonOfTilt(b);
+            if (owner != null && skeleton != null && !owner.equals(skeleton.name)) continue;
             KeyformPose pose = b.evaluate(values);
             switch (b.targetKind) {
-                case WARP_DEFORMER -> applyToWarp(b, pose);
-                case BONE -> {
-                    if (skeleton != null) {
-                        BoneModel bm = skeleton.findBone(b.targetId);
-                        if (bm != null) {
-                            bm.animateX = bm.setupX + pose.dx();
-                            bm.animateY = bm.setupY + pose.dy();
-                            bm.animateRotation = bm.setupRotation + pose.dRotation();
-                            bm.animateScaleX = bm.setupScaleX + pose.dScaleX();
-                            bm.animateScaleY = bm.setupScaleY + pose.dScaleY();
+                case WARP_DEFORMER -> addWarpDeltas(warpAccum, b, pose);
+                case MESH_VERTICES -> {
+                    float[] vd = pose.warpDeltaControlPoints();
+                    if (vd != null && vd.length >= 2) {
+                        float[] acc = meshAccum.computeIfAbsent(b.targetId, k -> new float[vd.length]);
+                        if (acc.length < vd.length) {
+                            acc = java.util.Arrays.copyOf(acc, vd.length);
+                            meshAccum.put(b.targetId, acc);
+                        }
+                        for (int i = 0; i < vd.length; i++) {
+                            acc[i] += vd[i];
                         }
                     }
                 }
+                case SLOT_DRAW_ORDER -> {
+                    drawOrderAccum.merge(b.targetId, pose.dx(), Float::sum);
+                }
+                case BONE -> {
+                    float[] acc = boneAccum.computeIfAbsent(b.targetId, k -> new float[5]);
+                    acc[0] += pose.dx();
+                    acc[1] += pose.dy();
+                    acc[2] += pose.dRotation();
+                    acc[3] += pose.dScaleX();
+                    acc[4] += pose.dScaleY();
+                }
                 case SLOT_OPACITY -> {
-                    if (skeleton != null) {
-                        SlotModel sm = skeleton.findSlot(b.targetId);
-                        if (sm != null) {
-                            sm.animateColor.a = Math.max(0.0f, Math.min(1.0f, sm.setupColor.a + pose.opacityDelta()));
-                        }
-                    }
+                    slotOpacityAccum.merge(b.targetId, pose.opacityDelta(), Float::sum);
+                }
+            }
+        }
+        ACTIVE_MESH_DELTAS.putAll(meshAccum);
+        ACTIVE_DRAW_ORDER_OFFSETS.putAll(drawOrderAccum);
+        bendWarps(warpAccum);
+        if (skeleton != null) {
+            for (Map.Entry<String, float[]> e : boneAccum.entrySet()) {
+                BoneModel bm = skeleton.findBone(e.getKey());
+                if (bm != null) {
+                    float[] acc = e.getValue();
+                    bm.animateX = bm.setupX + acc[0];
+                    bm.animateY = bm.setupY + acc[1];
+                    bm.animateRotation = bm.setupRotation + acc[2];
+                    bm.animateScaleX = bm.setupScaleX + acc[3];
+                    bm.animateScaleY = bm.setupScaleY + acc[4];
+                }
+            }
+            for (Map.Entry<String, Float> e : slotOpacityAccum.entrySet()) {
+                SlotModel sm = skeleton.findSlot(e.getKey());
+                if (sm != null) {
+                    sm.animateColor.a = Math.max(0.0f, Math.min(1.0f, sm.setupColor.a + e.getValue()));
                 }
             }
         }
@@ -188,22 +260,50 @@ public final class PuppetRigManager {
      * parameter values. Warp deformers shaped by hand keep their saved shape until a parameter moves.
      */
     public static synchronized void evaluateGeneratedWarps() {
+        Map<String, float[]> warpAccum = new LinkedHashMap<>();
         for (ParameterBinding b : BINDINGS) {
-            if (b.generator != null && b.targetKind == ParameterBinding.TargetKind.WARP_DEFORMER) {
-                applyToWarp(b, b.evaluate(PARAM_VALUES));
+            if (b.targetKind == ParameterBinding.TargetKind.WARP_DEFORMER && isGenerated(b.targetKind, b.targetId)) {
+                addWarpDeltas(warpAccum, b, b.evaluate(PARAM_VALUES));
+            }
+        }
+        bendWarps(warpAccum);
+    }
+
+    /** Adds what a binding does to its warp deformer to what the others do to it. */
+    private static void addWarpDeltas(Map<String, float[]> sums, ParameterBinding b, KeyformPose pose) {
+        WarpDeformer d = WarpDeformerManager.get(b.targetId);
+        float[] deltas = pose.warpDeltaControlPoints();
+        if (d == null || deltas == null) {
+            return;
+        }
+        float[] sum = sums.computeIfAbsent(b.targetId, k -> new float[d.controlPoints.length]);
+        int len = Math.min(sum.length, deltas.length);
+        for (int i = 0; i < len; i++) {
+            sum[i] += deltas[i];
+        }
+    }
+
+    private static void bendWarps(Map<String, float[]> sums) {
+        for (Map.Entry<String, float[]> e : sums.entrySet()) {
+            WarpDeformer d = WarpDeformerManager.get(e.getKey());
+            d.resetToRest();
+            float[] sum = e.getValue();
+            for (int i = 0; i < sum.length; i++) {
+                d.controlPoints[i] += sum[i];
             }
         }
     }
 
-    private static void applyToWarp(ParameterBinding b, KeyformPose pose) {
-        WarpDeformer d = WarpDeformerManager.get(b.targetId);
-        if (d != null && pose.warpDeltaControlPoints() != null) {
-            d.resetToRest();
-            int len = Math.min(d.controlPoints.length, pose.warpDeltaControlPoints().length);
-            for (int i = 0; i < len; i++) {
-                d.controlPoints[i] += pose.warpDeltaControlPoints()[i];
-            }
-        }
+    /**
+     * Name of the skeleton whose head a binding tilts, or null for other bindings. Bindings refer to bones by name
+     * only, and two skeletons may use the same one; the face warp, whose id is part of the binding's, knows its skeleton.
+     */
+    static String skeletonOfTilt(ParameterBinding b) {
+        String suffix = HeadTurnRigBuilder.TILT_SUFFIX;
+        if (!HeadTurnRigBuilder.GENERATOR.equals(b.generator) || b.targetKind != ParameterBinding.TargetKind.BONE
+                || !b.id.endsWith(suffix)) return null;
+        WarpDeformer face = WarpDeformerManager.get(b.id.substring(0, b.id.length() - suffix.length()));
+        return face == null ? null : face.skeletonName;
     }
 
     public static synchronized String exportJson() {
@@ -252,7 +352,10 @@ public final class PuppetRigManager {
         JsonValue bindings = root.get("bindings");
         if (bindings != null && bindings.isArray()) {
             for (JsonValue b = bindings.child; b != null; b = b.next) {
-                BINDINGS.add(ParameterBinding.parseObject(b));
+                ParameterBinding parsed = ParameterBinding.parseObject(b);
+                // All bindings of a target add up, so one that is there already must not come in a second time.
+                if (!parsed.id.isBlank()) BINDINGS.removeIf(old -> old.id.equals(parsed.id));
+                BINDINGS.add(parsed);
                 count++;
             }
         }
@@ -266,6 +369,8 @@ public final class PuppetRigManager {
         PARAMETERS.clear();
         PARAM_VALUES.clear();
         BINDINGS.clear();
+        ACTIVE_MESH_DELTAS.clear();
+        ACTIVE_DRAW_ORDER_OFFSETS.clear();
         PALETTES.clear();
         EXPRESSIONS.clear();
         DRIVER.enabled = false;

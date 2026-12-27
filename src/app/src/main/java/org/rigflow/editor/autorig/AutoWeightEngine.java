@@ -36,13 +36,10 @@ public final class AutoWeightEngine {
         for (BoneModel b : bones) {
             if (b == null) continue;
             float[] m = pose.of(b);
-            if (m[0] * m[3] - m[1] * m[2] == 0.0f) continue; // scaled to nothing: no place is relative to it
-            float[] origin = worldOrigin(b);
-            float rad = (float) Math.toRadians(worldRotation(b));
-            float len = Math.max(1.0f, b.length);
-            segments.add(new BoneSegment(b, origin[0], origin[1],
-                    origin[0] + (float) Math.cos(rad) * len,
-                    origin[1] + (float) Math.sin(rad) * len));
+            if (BoneWorldMatrix.isFlat(m)) continue; // scaled to nothing: no place is relative to it
+            float scale = (float) Math.hypot(m[0], m[2]);
+            float len = Math.max(1.0f, b.length * scale);
+            segments.add(new BoneSegment(b, m[4], m[5], m[4] + m[0] / scale * len, m[5] + m[2] / scale * len));
         }
         if (segments.isEmpty()) return 0;
 
@@ -55,8 +52,8 @@ public final class AutoWeightEngine {
         int vertCount = mesh.vertices.size / 2;
         int boneCount = segments.size();
         for (int v = 0; v < vertCount; v++) {
-            float vx = mesh.vertices.get(v * 2);
-            float vy = mesh.vertices.get(v * 2 + 1);
+            float vx = world[v * 2];
+            float vy = world[v * 2 + 1];
             List<int[]> ranked = new ArrayList<>(boneCount);
             float[] raw = new float[boneCount];
             for (int b = 0; b < boneCount; b++) {
@@ -84,12 +81,8 @@ public final class AutoWeightEngine {
             WeightedVertexData wd = new WeightedVertexData();
             for (int b = 0; b < boneCount; b++) {
                 wd.floatItems.add(out[b]);
-                float[] m = pose.of(segments.get(b).bone());
-                float det = m[0] * m[3] - m[1] * m[2];
-                float dx = world[v * 2] - m[4];
-                float dy = world[v * 2 + 1] - m[5];
-                wd.boneLocalPositions.add((dx * m[3] - dy * m[1]) / det, (dy * m[0] - dx * m[2]) / det);
             }
+            pose.bindPosition(mw, wd, vx, vy);
             mw.weights.add(wd);
         }
 
@@ -116,28 +109,5 @@ public final class AutoWeightEngine {
         float cx = x0 + t * dx;
         float cy = y0 + t * dy;
         return (float) Math.hypot(px - cx, py - cy);
-    }
-
-    private static float[] worldOrigin(BoneModel b) {
-        float x = 0.0f, y = 0.0f;
-        BoneModel cur = b;
-        int guard = 0;
-        while (cur != null && guard++ < 256) {
-            x += cur.setupX;
-            y += cur.setupY;
-            cur = cur.parent;
-        }
-        return new float[] { x, y };
-    }
-
-    private static float worldRotation(BoneModel b) {
-        float rot = 0.0f;
-        BoneModel cur = b;
-        int guard = 0;
-        while (cur != null && guard++ < 256) {
-            rot += cur.setupRotation;
-            cur = cur.parent;
-        }
-        return rot;
     }
 }

@@ -13,6 +13,7 @@ import org.rigflow.editor.model.SlotModel;
 import org.rigflow.editor.nla.MotionStudioPanel;
 import org.rigflow.editor.pose.PoseLibraryManager;
 import org.rigflow.editor.project.io.ProjectSidecarStore;
+import org.rigflow.editor.puppet.HeadTurnScenes;
 import org.rigflow.editor.puppet.PuppetRigManager;
 import org.rigflow.editor.runtime.animation.RotateTimeline;
 import org.rigflow.test.Test;
@@ -264,5 +265,36 @@ public class AgentToolsAndPreviewRendererTest {
         buf.putInt(dataBytes);
         for (short s : samples) buf.putShort(s);
         return buf.array();
+    }
+
+    /** What the program uses after a garbage collection, in bytes. */
+    private static long usedMemory() {
+        System.gc();
+        System.gc();
+        return Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();
+    }
+
+    @Test(timeout = 120000)
+    public void previewsOfALargePictureDoNotFillTheMemory() throws Exception {
+        HeadTurnScenes.isolated(ws -> {
+            int size = 2048;
+            BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+            for (int y = 64; y < size - 64; y++) {
+                for (int x = 64; x < size - 64; x++) image.setRGB(x, y, 0xFFFF0000);
+            }
+            ImageIO.write(image, "PNG", ws.resolve("large.png").toFile());
+            AgentSession session = new AgentSession(ws);
+            HeadTurnScenes.call(session, "project.create", "{\"name\":\"large\"}");
+            HeadTurnScenes.call(session, "mesh.generate_smart_mesh", "{\"slot\":\"large\",\"imagePath\":\"large.png\",\"interiorStep\":256}");
+            String preview = "{\"outputPath\":\"small.png\",\"width\":256,\"height\":256,\"viewBounds\":[-1024,-1024,1024,1024]}";
+            HeadTurnScenes.call(session, "render.preview_snapshot", preview);
+            assertEquals("the preview shows the picture", 0xFFFF0000L,
+                    ImageIO.read(ws.resolve("small.png").toFile()).getRGB(140, 100) & 0xFFFFFFFFL);
+            long before = usedMemory();
+            for (int i = 0; i < 8; i++) HeadTurnScenes.call(session, "render.preview_snapshot", preview);
+            long grown = usedMemory() - before;
+            System.out.println("  eight more previews: " + grown / 1024 + " KB more in use");
+            assertTrue("eight more previews keep " + grown + " bytes", grown < 4L * size * size);
+        });
     }
 }

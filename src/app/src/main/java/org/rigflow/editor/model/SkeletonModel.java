@@ -20,6 +20,7 @@ import org.rigflow.editor.ui.tooltip.TooltipProvider;
 import org.rigflow.editor.undo.UndoManager;
 import org.rigflow.editor.utils.PathUtils;
 import java.io.File;
+import java.nio.file.Path;
 import java.util.function.Predicate;
 
 public final class SkeletonModel extends DrawOrderModel implements DeletableModel, DuplicatableModel, EditorNodeItem, SelectableModel, PostLoadNormalizable, TooltipProvider {
@@ -329,6 +330,19 @@ public final class SkeletonModel extends DrawOrderModel implements DeletableMode
             return;
         }
         this.imagesPath = PathUtils.toRelativePath(projectDir, EditorGlobals.canonicalPath(file.file()), true);
+    }
+
+    /**
+     * The folder that attachment pictures are in, or null when none is known. An opened project keeps {@link #imagesPath}
+     * relative to the project file, so the folder does not depend on where the program was started from.
+     */
+    public Path imagesFolder() {
+        Path named = this.imagesPath != null && !this.imagesPath.isBlank() ? Path.of(this.imagesPath) : null;
+        if (this.project == null || this.project.filePath == null) {
+            return named;
+        }
+        Path projectFolder = Path.of(this.project.filePath).getParent();
+        return named != null ? projectFolder.resolve(named) : projectFolder;
     }
 
     public void makeAudioPathRelative() {

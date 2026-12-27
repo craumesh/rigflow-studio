@@ -61,7 +61,7 @@ final class HeadBone {
     /** The bone may have been renamed since; the tilt binding follows its name. */
     private static BoneModel boneOfTheLastHeadTurn(SkeletonModel skeleton) {
         for (ParameterBinding b : PuppetRigManager.allBindings()) {
-            if (skeleton.name.equals(HeadTurnRigBuilder.skeletonOfTilt(b))) return skeleton.findBone(b.targetId);
+            if (skeleton.name.equals(PuppetRigManager.skeletonOfTilt(b))) return skeleton.findBone(b.targetId);
         }
         return null;
     }
